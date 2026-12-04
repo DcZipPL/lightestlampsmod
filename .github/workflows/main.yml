@@ -28,6 +28,10 @@ jobs:
       - name: Build and test (Windows)
         if: runner.os == 'Windows'
         run: .\gradlew.bat --no-daemon build
+      - name: Load the mod and run data generation
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: bash ./gradlew --no-daemon runData
       - name: Upload compiled JAR
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
