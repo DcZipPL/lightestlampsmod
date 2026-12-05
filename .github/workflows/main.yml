@@ -123,6 +123,11 @@ jobs:
                           }
                       }
                   }
+                  // GameTest ticks unthrottled, but chunk-light work also uses background threads.
+                  // Leave time for that work without relaxing the actual light assertions.
+                  for (int tick = 1; tick < 650; tick++) {
+                      helper.runAfterDelay(tick, LampSmokeTest::paceTick);
+                  }
                   int[] exposedBaseline = {-1};
                   helper.runAfterDelay(40, () -> {
                       exposedBaseline[0] = light(helper, exposed);
@@ -152,6 +157,15 @@ jobs:
                                           + "; block: " + helper.getBlockState(exposed));
                       });
                   });
+              }
+
+              private static void paceTick() {
+                  try {
+                      Thread.sleep(10);
+                  } catch (InterruptedException interrupted) {
+                      Thread.currentThread().interrupt();
+                      throw new IllegalStateException("Interrupted while pacing GameTest", interrupted);
+                  }
               }
 
               private static int light(GameTestHelper helper, BlockPos relative) {
@@ -185,7 +199,8 @@ jobs:
           unzip -p "$release_jar" META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[21.1.248,)"'
           cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
           failed=0
-          for neo in 21.1.248 21.1.266 21.1.268; do
+          for neo in 21.1.248 21.1.266 21.1.268 21.1.248; do
+            rm -rf "$harness/run/world"
             echo "::group::Compatibility candidate on NeoForge $neo"
             if ! bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$neo" runGameTestServer; then
               echo "::error::Packaged compatibility candidate failed on NeoForge $neo"
