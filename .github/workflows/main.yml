@@ -190,20 +190,16 @@ jobs:
               stream.write(tag(10, "", root + b"\x00"))
           PY
           release_jar="build/libs/lightestlamp-$(sed -n 's/^mod_version=//p' gradle.properties).jar"
-          cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
-          bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer
-
-          # Create a CI-only candidate from the same source; don't change the published floor.
-          sed -i '/^modId="neoforge"$/{n;n;s/^versionRange=.*/versionRange="[21.1.248,)"/;}' src/main/templates/META-INF/neoforge.mods.toml
-          bash ./gradlew --no-daemon jar
-          unzip -p "$release_jar" META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[21.1.248,)"'
+          minimum="$(sed -n 's/^neo_min_version=//p' gradle.properties)"
+          build_target="$(sed -n 's/^neo_version=//p' gradle.properties)"
+          unzip -p "$release_jar" META-INF/neoforge.mods.toml | grep -Fx "versionRange=\"[$minimum,)\""
           cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
           failed=0
-          for neo in 21.1.248 21.1.266 21.1.268 21.1.248; do
+          for neo in "$minimum" 21.1.266 "$build_target"; do
             rm -rf "$harness/run/world"
-            echo "::group::Compatibility candidate on NeoForge $neo"
+            echo "::group::Packaged JAR on NeoForge $neo"
             if ! bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$neo" runGameTestServer; then
-              echo "::error::Packaged compatibility candidate failed on NeoForge $neo"
+              echo "::error::Packaged JAR failed on NeoForge $neo"
               failed=1
             fi
             echo "::endgroup::"
