@@ -42,7 +42,7 @@ jobs:
           retention-days: 7
       - name: Check the packaged mod and its compatibility floor
         if: runner.os == 'Linux'
-        timeout-minutes: 15
+        timeout-minutes: 20
         shell: bash
         run: |
           # Keep the test harness outside the mod source tree and load the packaged JAR from run/mods.
@@ -110,6 +110,11 @@ jobs:
           public final class LampSmokeTest {
               @GameTest(template = "lamp_smoke_empty", timeoutTicks = 650)
               public static void omegaOcclusionAndCleanup(GameTestHelper helper) {
+                  String migrationStage = System.getenv("LAMP_MIGRATION_STAGE");
+                  if (migrationStage != null) {
+                      checkSavedWorld(helper, migrationStage);
+                      return;
+                  }
                   // The only air inside the shell is three steps from the lamp: a source-spacing cell.
                   var lamp = new BlockPos(1, 2, 2);
                   var sealed = new BlockPos(4, 2, 2);
@@ -159,6 +164,64 @@ jobs:
                   });
               }
 
+              private static void checkSavedWorld(GameTestHelper helper, String stage) {
+                  var level = helper.getLevel();
+                  // Fixed coordinates keep this fixture outside the per-launch GameTest structure.
+                  var lamp = new BlockPos(1000, 70, 1000);
+                  var chamber = lamp.offset(3, 0, 0);
+                  var marker = lamp.offset(0, -2, 0);
+                  level.setChunkForced(lamp.getX() >> 4, lamp.getZ() >> 4, true);
+                  level.getChunkAt(lamp);
+                  for (int tick = 1; tick < 650; tick++) {
+                      helper.runAfterDelay(tick, LampSmokeTest::paceTick);
+                  }
+
+                  if (stage.equals("seed")) {
+                      helper.assertTrue(level.getBlockState(marker).isAir(), "Seed world was not clean");
+                      level.setBlockAndUpdate(marker, Blocks.GOLD_BLOCK.defaultBlockState());
+                      for (int x = -1; x <= 1; x++) {
+                          for (int y = -1; y <= 1; y++) {
+                              for (int z = -1; z <= 1; z++) {
+                                  if (x != 0 || y != 0 || z != 0) {
+                                      level.setBlockAndUpdate(chamber.offset(x, y, z), Blocks.STONE.defaultBlockState());
+                                  }
+                              }
+                          }
+                      }
+                      level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState());
+                      helper.runAfterDelay(180, () -> helper.succeedWhen(() -> assertSavedLight(helper, lamp, chamber)));
+                      return;
+                  }
+
+                  helper.assertTrue(level.getBlockState(marker).is(Blocks.GOLD_BLOCK),
+                          "Expected the same saved world, not a new world");
+                  helper.assertTrue(level.getBlockState(chamber.above()).is(Blocks.STONE), "Saved chamber wall was missing");
+                  if (stage.equals("upgrade")) {
+                      helper.runAfterDelay(180, () -> {
+                          assertSavedLight(helper, lamp, chamber);
+                          level.setBlockAndUpdate(lamp, Blocks.AIR.defaultBlockState());
+                      });
+                  } else {
+                      helper.assertTrue(stage.equals("reload"), "Unknown saved-world test stage: " + stage);
+                  }
+                  helper.runAfterDelay(440, () -> helper.succeedWhen(() -> {
+                      helper.assertTrue(level.getBlockState(lamp).isAir(), "Lamp remained after removal or reload");
+                      helper.assertTrue(level.getBlockState(chamber).isAir(), "Hidden source remained after removal or reload");
+                      helper.assertTrue(level.getBrightness(LightLayer.BLOCK, chamber) == 0,
+                              "Block light remained in the saved chamber");
+                  }));
+              }
+
+              private static void assertSavedLight(GameTestHelper helper, BlockPos lamp, BlockPos chamber) {
+                  var level = helper.getLevel();
+                  helper.assertTrue(level.getBlockState(lamp).is(ModBlocks.LUMINANT_OMEGA_LAMP.get()),
+                          "Luminant Omega was missing from the saved fixture");
+                  helper.assertTrue(level.getBlockState(chamber).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
+                          "Hidden light source was missing from the saved fixture");
+                  helper.assertTrue(level.getBrightness(LightLayer.BLOCK, chamber) > 0,
+                          "Saved chamber was dark with Luminant Omega present");
+              }
+
               private static void paceTick() {
                   try {
                       Thread.sleep(10);
@@ -204,4 +267,41 @@ jobs:
             fi
             echo "::endgroup::"
           done
-          exit "$failed"
+          if [ "$failed" -ne 0 ]; then exit "$failed"; fi
+
+          # Build a disposable 6.0.3 world and confirm it is the same world after both restarts.
+          rm -rf "$harness/run/world"
+          python3 - "$harness/run/mods/lightestlamp.jar" <<'PY'
+          import hashlib, json, pathlib, sys, urllib.parse, urllib.request
+
+          def download(url, limit):
+              req = urllib.request.Request(url, headers={"User-Agent": "DcZipPL/LightestLamps-CI"})
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  data = response.read(limit + 1)
+              if len(data) > limit:
+                  raise RuntimeError("Unexpectedly large Modrinth response")
+              return data
+
+          release = json.loads(download("https://api.modrinth.com/v2/version/qVbDBvTB", 200000))
+          assert release["project_id"] == "nDmvYbga" and release["version_number"] == "6.0.3"
+          assert "1.21.1" in release["game_versions"] and "neoforge" in release["loaders"]
+          jar = next(f for f in release["files"] if f["filename"] == "lightestlamp-6.0.3.jar")
+          url = urllib.parse.urlparse(jar["url"])
+          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
+          data = download(jar["url"], 20_000_000)
+          assert hashlib.sha512(data).hexdigest() == jar["hashes"]["sha512"]
+          pathlib.Path(sys.argv[1]).write_bytes(data)
+          PY
+          echo "::group::Create a disposable world using published Lightest Lamps 6.0.3"
+          LAMP_MIGRATION_STAGE=seed bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.248 runGameTestServer
+          test -s "$harness/run/world/level.dat"
+          test -s "$harness/run/world/region/r.1.1.mca"
+          echo "::endgroup::"
+
+          cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
+          echo "::group::Open the 6.0.3 world and remove the saved lamp"
+          LAMP_MIGRATION_STAGE=upgrade bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          echo "::endgroup::"
+          echo "::group::Reopen the updated world and check that the light source did not return"
+          LAMP_MIGRATION_STAGE=reload bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          echo "::endgroup::"
