@@ -40,17 +40,57 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 7
-      - name: Check lamp occlusion and light cleanup in a standalone GameTest world
+      - name: Check the packaged mod and its compatibility floor
         if: runner.os == 'Linux'
-        timeout-minutes: 10
+        timeout-minutes: 15
         shell: bash
         run: |
-          # This runs after packaging; the fixture is not included in the uploaded JAR.
-          # Keep compile-only dependencies but launch without optional runtime mods.
-          sed -i '/^[[:space:]]*localRuntime "/d' build.gradle
-          java_dir=src/main/java/dev/prefex/lightestlamp/gametest
-          nbt_dir=src/main/resources/data/lightestlamp/structure
-          mkdir -p "$java_dir" "$nbt_dir"
+          # Keep the test harness outside the mod source tree and load the packaged JAR from run/mods.
+          harness="$(mktemp -d)"
+          cp settings.gradle "$harness/settings.gradle"
+          cat >"$harness/build.gradle" <<'GRADLE'
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.143'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+          dependencies {
+              compileOnly files('run/mods/lightestlamp.jar')
+          }
+          neoForge {
+              version = providers.gradleProperty('smokeNeo').get()
+              runs {
+                  gameTestServer {
+                      type = 'gameTestServer'
+                      systemProperty 'neoforge.enabledGameTestNamespaces', 'lightestlamp_smoke'
+                  }
+              }
+              mods {
+                  lightestlamp_smoke {
+                      sourceSet sourceSets.main
+                  }
+              }
+          }
+          GRADLE
+          java_dir="$harness/src/main/java/dev/prefex/lightestlamp/gametest"
+          nbt_dir="$harness/src/main/resources/data/lightestlamp_smoke/structure"
+          meta_dir="$harness/src/main/resources/META-INF"
+          mkdir -p "$java_dir" "$nbt_dir" "$meta_dir" "$harness/run/mods"
+          cat >"$meta_dir/neoforge.mods.toml" <<'TOML'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+          [[mods]]
+          modId="lightestlamp_smoke"
+          version="1.0"
+          displayName="Lightest Lamps CI fixture"
+          [[dependencies.lightestlamp_smoke]]
+          modId="lightestlamp"
+          type="required"
+          versionRange="[6,)"
+          ordering="AFTER"
+          side="BOTH"
+          TOML
           cat >"$java_dir/LampSmokeTest.java" <<'JAVA'
           package dev.prefex.lightestlamp.gametest;
 
@@ -60,10 +100,12 @@ jobs:
           import net.minecraft.gametest.framework.GameTestHelper;
           import net.minecraft.world.level.LightLayer;
           import net.minecraft.world.level.block.Blocks;
+          import net.neoforged.fml.common.Mod;
           import net.neoforged.neoforge.gametest.GameTestHolder;
           import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-          @GameTestHolder("lightestlamp")
+          @Mod("lightestlamp_smoke")
+          @GameTestHolder("lightestlamp_smoke")
           @PrefixGameTestTemplate(false)
           public final class LampSmokeTest {
               @GameTest(template = "lamp_smoke_empty", timeoutTicks = 650)
@@ -133,4 +175,22 @@ jobs:
           with gzip.open(sys.argv[1], "wb") as stream:
               stream.write(tag(10, "", root + b"\x00"))
           PY
-          bash ./gradlew --no-daemon runGameTestServer
+          release_jar="build/libs/lightestlamp-$(sed -n 's/^mod_version=//p' gradle.properties).jar"
+          cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
+          bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer
+
+          # Create a CI-only candidate from the same source; don't change the published floor.
+          sed -i '/^modId="neoforge"$/{n;n;s/^versionRange=.*/versionRange="[21.1.248,)"/;}' src/main/templates/META-INF/neoforge.mods.toml
+          bash ./gradlew --no-daemon jar
+          unzip -p "$release_jar" META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[21.1.248,)"'
+          cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
+          failed=0
+          for neo in 21.1.248 21.1.266 21.1.268; do
+            echo "::group::Compatibility candidate on NeoForge $neo"
+            if ! bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$neo" runGameTestServer; then
+              echo "::error::Packaged compatibility candidate failed on NeoForge $neo"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
