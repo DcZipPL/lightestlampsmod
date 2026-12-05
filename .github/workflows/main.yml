@@ -81,9 +81,15 @@ jobs:
                           }
                       }
                   }
-                  helper.setBlock(lamp, ModBlocks.OMEGA_LAMP.get());
-                  helper.runAfterDelay(150, () -> {
-                      helper.assertTrue(light(helper, exposed) > 0, "Omega lamp did not light exposed Air");
+                  int[] exposedBaseline = {-1};
+                  helper.runAfterDelay(40, () -> {
+                      exposedBaseline[0] = light(helper, exposed);
+                      helper.assertTrue(light(helper, sealed) == 0, "Sealed chamber was lit before placing a lamp");
+                      helper.setBlock(lamp, ModBlocks.OMEGA_LAMP.get());
+                  });
+                  helper.runAfterDelay(180, () -> {
+                      helper.assertTrue(light(helper, exposed) > exposedBaseline[0],
+                              "Omega lamp did not raise exposed block light above the pre-lamp baseline");
                       helper.assertTrue(light(helper, sealed) == 0, "Normal Omega lamp lit sealed Air");
                       helper.setBlock(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get());
                   });
@@ -94,10 +100,15 @@ jobs:
                       helper.setBlock(lamp, Blocks.AIR);
                   });
                   helper.runAfterDelay(450, () -> {
-                      helper.assertTrue(light(helper, exposed) == 0, "Block light remained outside after lamp removal");
-                      helper.assertTrue(light(helper, sealed) == 0, "Block light remained inside after lamp removal");
-                      helper.assertTrue(helper.getBlockState(sealed).isAir(), "Hidden source remained in the chamber");
-                      helper.succeed();
+                      helper.succeedWhen(() -> {
+                          helper.assertTrue(helper.getBlockState(lamp).isAir(), "Lamp position is not air after removal");
+                          helper.assertTrue(helper.getBlockState(sealed).isAir(), "Hidden source remained in the chamber");
+                          helper.assertTrue(light(helper, sealed) == 0, "Block light remained inside after lamp removal");
+                          int exposedAfter = light(helper, exposed);
+                          helper.assertTrue(exposedAfter == exposedBaseline[0],
+                                  "Exposed block light after removal was " + exposedAfter + ", expected baseline " + exposedBaseline[0]
+                                          + "; block: " + helper.getBlockState(exposed));
+                      });
                   });
               }
 
