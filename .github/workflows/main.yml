@@ -68,7 +68,8 @@ jobs:
           public final class LampSmokeTest {
               @GameTest(template = "lamp_smoke_empty", timeoutTicks = 650)
               public static void omegaOcclusionAndCleanup(GameTestHelper helper) {
-                  var lamp = new BlockPos(2, 2, 2);
+                  // The only air inside the shell is three steps from the lamp: a source-spacing cell.
+                  var lamp = new BlockPos(1, 2, 2);
                   var sealed = new BlockPos(4, 2, 2);
                   var exposed = new BlockPos(2, 2, 4);
                   for (int x = 3; x <= 5; x++) {
@@ -87,12 +88,15 @@ jobs:
                       helper.setBlock(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get());
                   });
                   helper.runAfterDelay(300, () -> {
+                      helper.assertTrue(helper.getBlockState(sealed).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
+                          "Luminant Omega did not place a light source in the sealed chamber");
                       helper.assertTrue(light(helper, sealed) > 0, "Luminant Omega lamp did not light sealed Air");
                       helper.setBlock(lamp, Blocks.AIR);
                   });
                   helper.runAfterDelay(450, () -> {
                       helper.assertTrue(light(helper, exposed) == 0, "Block light remained outside after lamp removal");
                       helper.assertTrue(light(helper, sealed) == 0, "Block light remained inside after lamp removal");
+                      helper.assertTrue(helper.getBlockState(sealed).isAir(), "Hidden source remained in the chamber");
                       helper.succeed();
                   });
               }
