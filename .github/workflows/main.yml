@@ -292,6 +292,27 @@ jobs:
           assert hashlib.sha512(data).hexdigest() == jar["hashes"]["sha512"]
           pathlib.Path(sys.argv[1]).write_bytes(data)
           PY
+          echo "::group::Compare candidate content with published Lightest Lamps 6.0.3"
+          python3 - "$harness/run/mods/lightestlamp.jar" "$release_jar" <<'PY'
+          import sys, zipfile
+
+          def entries(path):
+              with zipfile.ZipFile(path) as jar:
+                  return {name: jar.read(name) for name in jar.namelist()
+                          if not name.endswith("/") and not name.startswith("META-INF/")}
+
+          old, new = map(entries, sys.argv[1:])
+          for name, delta in (
+              ("Added", sorted(new.keys() - old.keys())),
+              ("Removed", sorted(old.keys() - new.keys())),
+              ("Changed", sorted(k for k in old.keys() & new.keys() if old[k] != new[k])),
+          ):
+              print(f"{name} entries: {len(delta)}")
+              for item in delta[:60]:
+                  print(f"  {item}")
+          PY
+          echo "::endgroup::"
+
           echo "::group::Create a disposable world using published Lightest Lamps 6.0.3"
           LAMP_MIGRATION_STAGE=seed bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.248 runGameTestServer
           test -s "$harness/run/world/level.dat"
