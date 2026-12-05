@@ -40,3 +40,82 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 7
+      - name: Check lamp occlusion and light cleanup in a standalone GameTest world
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          # This runs after packaging; the fixture is not included in the uploaded JAR.
+          # Keep compile-only dependencies but launch without optional runtime mods.
+          sed -i '/^[[:space:]]*localRuntime "/d' build.gradle
+          java_dir=src/main/java/dev/prefex/lightestlamp/gametest
+          nbt_dir=src/main/resources/data/lightestlamp/structure
+          mkdir -p "$java_dir" "$nbt_dir"
+          cat >"$java_dir/LampSmokeTest.java" <<'JAVA'
+          package dev.prefex.lightestlamp.gametest;
+
+          import dev.prefex.lightestlamp.init.ModBlocks;
+          import net.minecraft.core.BlockPos;
+          import net.minecraft.gametest.framework.GameTest;
+          import net.minecraft.gametest.framework.GameTestHelper;
+          import net.minecraft.world.level.LightLayer;
+          import net.minecraft.world.level.block.Blocks;
+          import net.neoforged.neoforge.gametest.GameTestHolder;
+          import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+          @GameTestHolder("lightestlamp")
+          @PrefixGameTestTemplate(false)
+          public final class LampSmokeTest {
+              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 650)
+              public static void omegaOcclusionAndCleanup(GameTestHelper helper) {
+                  var lamp = new BlockPos(2, 2, 2);
+                  var sealed = new BlockPos(4, 2, 2);
+                  var exposed = new BlockPos(2, 2, 4);
+                  for (int x = 3; x <= 5; x++) {
+                      for (int y = 1; y <= 3; y++) {
+                          for (int z = 1; z <= 3; z++) {
+                              if (x != 4 || y != 2 || z != 2) {
+                                  helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                              }
+                          }
+                      }
+                  }
+                  helper.setBlock(lamp, ModBlocks.OMEGA_LAMP.get());
+                  helper.runAfterDelay(150, () -> {
+                      helper.assertTrue(light(helper, exposed) > 0, "Omega lamp did not light exposed Air");
+                      helper.assertTrue(light(helper, sealed) == 0, "Normal Omega lamp lit sealed Air");
+                      helper.setBlock(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get());
+                  });
+                  helper.runAfterDelay(300, () -> {
+                      helper.assertTrue(light(helper, sealed) > 0, "Luminant Omega lamp did not light sealed Air");
+                      helper.setBlock(lamp, Blocks.AIR);
+                  });
+                  helper.runAfterDelay(450, () -> {
+                      helper.assertTrue(light(helper, exposed) == 0, "Block light remained outside after lamp removal");
+                      helper.assertTrue(light(helper, sealed) == 0, "Block light remained inside after lamp removal");
+                      helper.succeed();
+                  });
+              }
+
+              private static int light(GameTestHelper helper, BlockPos relative) {
+                  return helper.getLevel().getBrightness(LightLayer.BLOCK, helper.absolutePos(relative));
+              }
+          }
+          JAVA
+          python3 - "$nbt_dir/lamp_smoke_empty.nbt" <<'PY'
+          import gzip, struct, sys
+          def utf(s):
+              b = s.encode("utf-8")
+              return struct.pack(">H", len(b)) + b
+          def tag(t, name, payload):
+              return bytes([t]) + utf(name) + payload
+          def list_tag(name, element, *values):
+              return tag(9, name, bytes([element]) + struct.pack(">i", len(values)) + b"".join(values))
+          palette = tag(8, "Name", utf("minecraft:air")) + b"\x00"
+          root = tag(3, "DataVersion", struct.pack(">i", 3955))
+          root += list_tag("size", 3, *(struct.pack(">i", n) for n in (8, 6, 8)))
+          root += list_tag("palette", 10, palette) + list_tag("blocks", 10) + list_tag("entities", 10)
+          with gzip.open(sys.argv[1], "wb") as stream:
+              stream.write(tag(10, "", root + b"\x00"))
+          PY
+          bash ./gradlew --no-daemon runGameTestServer
