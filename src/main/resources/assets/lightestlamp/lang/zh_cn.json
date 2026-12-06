@@ -133,7 +133,6 @@
   "tooltip.lightestlamp.krypton_filter": "氪",
   "tooltip.lightestlamp.xenon_filter": "氙",
   "tooltip.lightestlamp.radon_filter": "氡",
-  "tooltip.lightestlamp.bromine_filter": "溴 & 硼",
   "tooltip.lightestlamp.chemlib.detected": "请将这个物品在工作台中转换成chemlib的物品.",
   "tooltip.lightestlamp.lamp.wip": "[ 半成品 ]",
   "tooltip.lightestlamp.book.link": "明亮灯具百科：https://github.com/DcZipPL/lightestlampsmod/wiki",

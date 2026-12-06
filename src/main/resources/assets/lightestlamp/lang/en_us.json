@@ -59,7 +59,6 @@
 	"item.lightestlamp.neon_filter":"Centrifuge Filter",
 	"item.lightestlamp.argon_filter":"Centrifuge Filter",
 	"item.lightestlamp.krypton_filter":"Centrifuge Filter",
-	"item.lightestlamp.bromine_filter":"Centrifuge Filter",
 	"item.lightestlamp.xenon_filter":"Centrifuge Filter",
 	"item.lightestlamp.radon_filter":"Centrifuge Filter",
 
@@ -130,7 +129,6 @@
 	"tooltip.lightestlamp.krypton_filter": "Krypton",
 	"tooltip.lightestlamp.xenon_filter": "Xenon",
 	"tooltip.lightestlamp.radon_filter": "Radon",
-	"tooltip.lightestlamp.bromine_filter": "Fluid",
 	"tooltip.lightestlamp.hold0": "Hold ",
 	"tooltip.lightestlamp.hold1": "Shift",
 	"tooltip.lightestlamp.hold2": " for full description.",
