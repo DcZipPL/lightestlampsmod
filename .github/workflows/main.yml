@@ -183,6 +183,7 @@ jobs:
                   // Use the persisted mode, which exists in both builds, rather than a candidate-only setter.
                   var registries = helper.getLevel().registryAccess();
                   var data = machine.saveWithoutMetadata(registries);
+                  data.putInt("OperatingMode", 1);
                   data.putInt("LiquidMode", 1);
                   machine.loadWithComponents(data, registries);
                   machine.getEnergyStorage().setEnergy(machine.getEnergyStorage().getMaxEnergyStored());
@@ -211,7 +212,7 @@ jobs:
 
               private static String centrifugeState(GasCentrifugeBlockEntity machine) {
                   var saved = machine.saveWithoutMetadata(machine.getLevel().registryAccess());
-                  return "mode=" + saved.getInt("LiquidMode") + ", fuelTicks=" + saved.getInt("BurnTime")
+                  return "mode=" + saved.getInt("OperatingMode") + ", fuelTicks=" + saved.getInt("BurnTime")
                           + ", progress=" + saved.getInt("CookTime") + "/" + saved.getInt("CookTimeTotal")
                           + ", energy=" + machine.getEnergyStorage().getEnergyStored()
                           + ", input=" + machine.getItem(1) + ", outputs=" + machine.getItem(2) + "/"
@@ -224,6 +225,7 @@ jobs:
                   var lamp = new BlockPos(1000, 70, 1000);
                   var chamber = lamp.offset(3, 0, 0);
                   var marker = lamp.offset(0, -2, 0);
+                  var machinePos = lamp.offset(0, 0, 3);
                   level.setChunkForced(lamp.getX() >> 4, lamp.getZ() >> 4, true);
                   level.getChunkAt(lamp);
                   for (int tick = 1; tick < 650; tick++) {
@@ -233,6 +235,14 @@ jobs:
                   if (stage.equals("seed")) {
                       helper.assertTrue(level.getBlockState(marker).isAir(), "Seed world was not clean");
                       level.setBlockAndUpdate(marker, Blocks.GOLD_BLOCK.defaultBlockState());
+                      level.setBlockAndUpdate(machinePos, ModBlocks.GLOWSTONE_CENTRIFUGE.get().defaultBlockState());
+                      var machine = level.getBlockEntity(machinePos);
+                      helper.assertTrue(machine instanceof GasCentrifugeBlockEntity, "Seed Gas Centrifuge missing");
+                      var machineData = machine.saveWithoutMetadata(level.registryAccess());
+                      machineData.putInt("OperatingMode", 2);
+                      machine.loadWithComponents(machineData, level.registryAccess());
+                      helper.assertTrue(machine.saveWithoutMetadata(level.registryAccess()).getInt("OperatingMode") == 2,
+                              "Could not seed the saved overclocked mode");
                       for (int x = -1; x <= 1; x++) {
                           for (int y = -1; y <= 1; y++) {
                               for (int z = -1; z <= 1; z++) {
@@ -250,6 +260,10 @@ jobs:
                   helper.assertTrue(level.getBlockState(marker).is(Blocks.GOLD_BLOCK),
                           "Expected the same saved world, not a new world");
                   helper.assertTrue(level.getBlockState(chamber.above()).is(Blocks.STONE), "Saved chamber wall was missing");
+                  var loadedMachine = level.getBlockEntity(machinePos);
+                  helper.assertTrue(loadedMachine instanceof GasCentrifugeBlockEntity, "Saved Gas Centrifuge was missing");
+                  helper.assertTrue(loadedMachine.saveWithoutMetadata(level.registryAccess()).getInt("OperatingMode") == 2,
+                          "The saved Gas Centrifuge lost its overclock setting");
                   if (stage.equals("upgrade")) {
                       helper.runAfterDelay(180, () -> {
                           assertSavedLight(helper, lamp, chamber);
