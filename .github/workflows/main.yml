@@ -189,8 +189,9 @@ jobs:
                   int initialEnergy = machine.getEnergyStorage().getEnergyStored();
                   machine.setItem(0, new ItemStack(ModItems.BASIC_FILTER.get()));
                   machine.setItem(1, new ItemStack(Items.GLOWSTONE_DUST, 16));
-                  System.out.println("Bromine Filter registered: " + BuiltInRegistries.ITEM.containsKey(
-                          ResourceLocation.fromNamespaceAndPath("lightestlamp", "bromine_filter")));
+                  helper.assertTrue(!BuiltInRegistries.ITEM.containsKey(
+                          ResourceLocation.fromNamespaceAndPath("lightestlamp", "bromine_filter")),
+                          "Obsolete Bromine Filter was registered");
                   helper.succeedWhen(() -> {
                       helper.assertTrue(machine.getItem(2).is(ModItems.NEON_DUST.get())
                               && machine.getItem(2).getCount() == 1, "First output was not one Neon Dust");

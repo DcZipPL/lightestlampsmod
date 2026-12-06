@@ -46,7 +46,6 @@ public class ModItems
     public static final DeferredItem<Item> NEON_FILTER = ITEMS.register("neon_filter",() -> new FilterItem(new Item.Properties().stacksTo(1).durability(118),"tooltip.lightestlamp.neon_filter"));
     public static final DeferredItem<Item> ARGON_FILTER = ITEMS.register("argon_filter",() -> new FilterItem(new Item.Properties().stacksTo(1).durability(105),"tooltip.lightestlamp.argon_filter"));
     public static final DeferredItem<Item> KRYPTON_FILTER = ITEMS.register("krypton_filter",() -> new FilterItem(new Item.Properties().stacksTo(1).durability(83),"tooltip.lightestlamp.krypton_filter"));
-    public static final DeferredItem<Item> BROMINE_FILTER = ITEMS.register("bromine_filter",() -> new FilterItem(new Item.Properties().stacksTo(1).durability(31),"tooltip.lightestlamp.bromine_filter"));
     public static final DeferredItem<Item> XENON_FILTER = ITEMS.register("xenon_filter",() -> new FilterItem(new Item.Properties().stacksTo(1).durability(92),"tooltip.lightestlamp.xenon_filter"));
     public static final DeferredItem<Item> RADON_FILTER = ITEMS.register("radon_filter",() -> new FilterItem(new Item.Properties().stacksTo(1).durability(62),"tooltip.lightestlamp.radon_filter"));
     public static final DeferredItem<Item> LANTHANUM_DUST = ITEMS.register("lanthanum_dust",() -> new Item(new Item.Properties().stacksTo(64)));
