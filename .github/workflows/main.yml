@@ -180,7 +180,11 @@ jobs:
                   var entity = helper.getLevel().getBlockEntity(helper.absolutePos(pos));
                   helper.assertTrue(entity instanceof GasCentrifugeBlockEntity, "Gas Centrifuge block entity missing");
                   var machine = (GasCentrifugeBlockEntity) entity;
-                  machine.setLiquidMode(1);
+                  // Use the persisted mode, which exists in both builds, rather than a candidate-only setter.
+                  var registries = helper.getLevel().registryAccess();
+                  var data = machine.saveWithoutMetadata(registries);
+                  data.putInt("LiquidMode", 1);
+                  machine.loadWithComponents(data, registries);
                   machine.getEnergyStorage().setEnergy(machine.getEnergyStorage().getMaxEnergyStored());
                   int initialEnergy = machine.getEnergyStorage().getEnergyStored();
                   machine.setItem(0, new ItemStack(ModItems.BASIC_FILTER.get()));
