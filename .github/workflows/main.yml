@@ -192,9 +192,12 @@ jobs:
                   helper.assertTrue(!BuiltInRegistries.ITEM.containsKey(
                           ResourceLocation.fromNamespaceAndPath("lightestlamp", "bromine_filter")),
                           "Obsolete Bromine Filter was registered");
+                  for (int tick : new int[]{1, 40, 80, 120, 160, 240, 450, 640}) {
+                      helper.runAfterDelay(tick, () -> System.out.println("Centrifuge tick " + tick + ": " + centrifugeState(machine)));
+                  }
                   helper.succeedWhen(() -> {
                       helper.assertTrue(machine.getItem(2).is(ModItems.NEON_DUST.get())
-                              && machine.getItem(2).getCount() == 1, "First output was not one Neon Dust");
+                              && machine.getItem(2).getCount() == 1, "First output was not one Neon Dust: " + centrifugeState(machine));
                       helper.assertTrue(machine.getItem(3).is(ModItems.ARGON_DUST.get())
                               && machine.getItem(3).getCount() == 1, "Second output was not one Argon Dust");
                       helper.assertTrue(machine.getItem(4).is(ModItems.KRYPTON_PILE.get())
@@ -204,6 +207,15 @@ jobs:
                       helper.assertTrue(machine.getItem(1).getCount() < 16, "Machine did not consume Glowstone Dust");
                       helper.assertTrue(machine.getEnergyStorage().getEnergyStored() < initialEnergy, "Powered mode did not consume energy");
                   });
+              }
+
+              private static String centrifugeState(GasCentrifugeBlockEntity machine) {
+                  var saved = machine.saveWithoutMetadata(machine.getLevel().registryAccess());
+                  return "mode=" + saved.getInt("LiquidMode") + ", fuelTicks=" + saved.getInt("BurnTime")
+                          + ", progress=" + saved.getInt("CookTime") + "/" + saved.getInt("CookTimeTotal")
+                          + ", energy=" + machine.getEnergyStorage().getEnergyStored()
+                          + ", input=" + machine.getItem(1) + ", outputs=" + machine.getItem(2) + "/"
+                          + machine.getItem(3) + "/" + machine.getItem(4) + "/" + machine.getItem(5);
               }
 
               private static void checkSavedWorld(GameTestHelper helper, String stage) {
@@ -356,7 +368,8 @@ jobs:
           echo "::endgroup::"
 
           echo "::group::Powered Gas Centrifuge in published Lightest Lamps 6.0.3"
-          LAMP_MIGRATION_STAGE=centrifuge bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          centrifuge_failed=0
+          LAMP_MIGRATION_STAGE=centrifuge bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer || centrifuge_failed=1
           echo "::endgroup::"
           rm -rf "$harness/run/world"
           echo "::group::Create a disposable world using published Lightest Lamps 6.0.3"
@@ -376,3 +389,4 @@ jobs:
           rm -rf "$harness/run/world"
           LAMP_MIGRATION_STAGE=centrifuge bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
           echo "::endgroup::"
+          exit "$centrifuge_failed"
