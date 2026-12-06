@@ -43,3 +43,10 @@ type="optional"
 versionRange="[10.7.0,)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="excavated_variants"
+type="optional"
+versionRange="[4.3.1,)"
+ordering="AFTER"
+side="BOTH"
