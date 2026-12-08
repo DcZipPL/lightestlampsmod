@@ -155,6 +155,6 @@
 
 	"container.lightestlamp.glowstone_centrifuge": "Glowstone Centrifuge",
 
-	"itemGroup.llamps": "Lamps",
+	"item_group.lightestlamp.llamps": "Lamps",
 	"tooltip.lightestlamp.machine.energy_stored": "Energy Stored:"
 }
