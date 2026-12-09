@@ -158,7 +158,9 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 
 	public void setLiquidMode(int liquidMode)
 	{
-		furnaceData.set(4,liquidMode);
+		int permittedMode = Config.ENERGY_MODE.get().normalize(liquidMode);
+		furnaceData.set(4, permittedMode);
+		energyStorage.changeTransferRate(permittedMode == 2 ? OC_MAX_IN : MAX_IN);
 	}
 
 	public int getLiquidMode()
@@ -265,8 +267,8 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		this.cookTimeTotal = nbt.getInt("CookTimeTotal");
 		this.getEnergyStorage().setEnergy(nbt.getInt("Power"));
 		this.redstoneMode = nbt.getInt("RedstoneMode");
-		this.liquidMode = nbt.contains("OperatingMode", Tag.TAG_INT)
-				? nbt.getInt("OperatingMode") : nbt.getInt("LiquidMode");
+		setLiquidMode(nbt.contains("OperatingMode", Tag.TAG_INT)
+				? nbt.getInt("OperatingMode") : nbt.getInt("LiquidMode"));
 	}
 
 	public static <T extends BlockEntity> void tick(Level pLevel, BlockPos pPos, BlockState pState, T pBlockEntity) {

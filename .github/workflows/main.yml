@@ -102,11 +102,13 @@ jobs:
           import net.minecraft.world.item.ItemStack;
           import net.minecraft.world.item.Items;
           import net.minecraft.core.BlockPos;
+          import net.minecraft.core.Direction;
           import net.minecraft.gametest.framework.GameTest;
           import net.minecraft.gametest.framework.GameTestHelper;
           import net.minecraft.world.level.LightLayer;
           import net.minecraft.world.level.block.Blocks;
           import net.neoforged.fml.common.Mod;
+          import net.neoforged.neoforge.capabilities.Capabilities;
           import net.neoforged.neoforge.gametest.GameTestHolder;
           import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -180,6 +182,24 @@ jobs:
                   var entity = helper.getLevel().getBlockEntity(helper.absolutePos(pos));
                   helper.assertTrue(entity instanceof GasCentrifugeBlockEntity, "Gas Centrifuge block entity missing");
                   var machine = (GasCentrifugeBlockEntity) entity;
+                  var energy = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                          helper.absolutePos(pos), Direction.NORTH);
+                  helper.assertTrue(energy != null, "Centrifuge energy capability missing");
+                  var rateRegistries = helper.getLevel().registryAccess();
+                  for (int mode : new int[]{0, 1, 2, 1}) {
+                      var state = machine.saveWithoutMetadata(rateRegistries);
+                      state.putInt("OperatingMode", mode);
+                      state.putInt("Power", 0);
+                      machine.loadWithComponents(state, rateRegistries);
+                      int expected = mode == 2 ? 286 : 164;
+                      int simulated = energy.receiveEnergy(1000, true);
+                      helper.assertTrue(simulated == expected && energy.getEnergyStored() == 0,
+                              "Wrong simulated cable intake in mode " + mode + ": " + simulated);
+                      int accepted = energy.receiveEnergy(1000, false);
+                      helper.assertTrue(accepted == expected && energy.getEnergyStored() == expected,
+                              "Wrong actual cable intake in mode " + mode + ": " + accepted);
+                      System.out.println("Centrifuge cable intake: mode=" + mode + ", FE=" + accepted);
+                  }
                   // Use the persisted mode, which exists in both builds, rather than a candidate-only setter.
                   var registries = helper.getLevel().registryAccess();
                   var data = machine.saveWithoutMetadata(registries);
@@ -264,6 +284,9 @@ jobs:
                   helper.assertTrue(loadedMachine instanceof GasCentrifugeBlockEntity, "Saved Gas Centrifuge was missing");
                   helper.assertTrue(loadedMachine.saveWithoutMetadata(level.registryAccess()).getInt("OperatingMode") == 2,
                           "The saved Gas Centrifuge lost its overclock setting");
+                  var savedEnergy = level.getCapability(Capabilities.EnergyStorage.BLOCK, machinePos, Direction.NORTH);
+                  helper.assertTrue(savedEnergy != null && savedEnergy.receiveEnergy(1000, true) == 286,
+                          "The saved Gas Centrifuge lost its overclocked cable intake rate");
                   if (stage.equals("upgrade")) {
                       helper.runAfterDelay(180, () -> {
                           assertSavedLight(helper, lamp, chamber);
