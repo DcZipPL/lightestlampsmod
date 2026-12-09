@@ -158,7 +158,9 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 
 	public void setLiquidMode(int liquidMode)
 	{
-		furnaceData.set(4,liquidMode);
+		int permittedMode = Config.ENERGY_MODE.get().normalize(liquidMode);
+		furnaceData.set(4, permittedMode);
+		energyStorage.changeTransferRate(permittedMode == 2 ? OC_MAX_IN : MAX_IN);
 	}
 
 	public int getLiquidMode()
@@ -243,7 +245,7 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		pTag.putInt("CookTime", this.cookTime);
 		pTag.putInt("CookTimeTotal", this.cookTimeTotal);
 		pTag.putInt("RedstoneMode", this.redstoneMode);
-		pTag.putInt("LiquidMode", this.liquidMode);
+		pTag.putInt("OperatingMode", this.liquidMode);
 		pTag.putInt("Power",this.getEnergyStorage().getEnergyStored());
 		ContainerHelper.saveAllItems(pTag, this.items, registries);
 	}
@@ -265,12 +267,19 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		this.cookTimeTotal = nbt.getInt("CookTimeTotal");
 		this.getEnergyStorage().setEnergy(nbt.getInt("Power"));
 		this.redstoneMode = nbt.getInt("RedstoneMode");
-		this.liquidMode = nbt.getInt("LiquidMode");
+		setLiquidMode(nbt.contains("OperatingMode", Tag.TAG_INT)
+				? nbt.getInt("OperatingMode") : nbt.getInt("LiquidMode"));
 	}
 
 	public static <T extends BlockEntity> void tick(Level pLevel, BlockPos pPos, BlockState pState, T pBlockEntity) {
 		if (pLevel.isClientSide || !(pBlockEntity instanceof GasCentrifugeBlockEntity blockEntity)) {
 			return;
+		}
+		int mode = blockEntity.getLiquidMode();
+		int permittedMode = Config.ENERGY_MODE.get().normalize(mode);
+		if (mode != permittedMode) {
+			blockEntity.setLiquidMode(permittedMode);
+			blockEntity.setChanged();
 		}
 		boolean flag = blockEntity.isBurning();
 		boolean flag1 = false;

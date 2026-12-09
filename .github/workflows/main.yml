@@ -1,41 +1,429 @@
-# Automatically build the project and run any configured tests for every push
-# and submitted pull request. This can help catch issues that only occur on
-# certain platforms or Java versions, and provides a first line of defence
-# against bad commits.
-
 name: build
 on: [pull_request, push]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     strategy:
       matrix:
-        # Use these Java versions
-        java: [
-          17    # Minimum supported by Minecraft
-        ]
-        # and run on both Linux and Windows
-        os: [ubuntu-20.04, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - name: checkout repository
-        uses: actions/checkout@v2
-      - name: validate gradle wrapper
-        uses: gradle/wrapper-validation-action@v1
-      - name: setup jdk ${{ matrix.java }}
-        uses: actions/setup-java@v1
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          java-version: ${{ matrix.java }}
-      - name: make gradle wrapper executable
-        if: ${{ runner.os != 'Windows' }}
-        run: chmod +x ./gradlew
-      - name: test
-        run: ./gradlew test
-      - name: build
-        run: ./gradlew build
-      - name: capture build artifacts
-        if: ${{ runner.os == 'Linux' && matrix.java == '17' }} # Only upload artifacts built from latest java on one OS
-        uses: actions/upload-artifact@v2
+          persist-credentials: false
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
         with:
-          name: Artifacts
-          path: build/libs/
+          distribution: temurin
+          java-version: '21'
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v5
+      - name: Build and test (Linux)
+        if: runner.os == 'Linux'
+        run: bash ./gradlew --no-daemon build
+      - name: Build and test (Windows)
+        if: runner.os == 'Windows'
+        run: .\gradlew.bat --no-daemon build
+      - name: Load the mod and run data generation
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: bash ./gradlew --no-daemon runData
+      - name: Upload compiled JAR
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightest-lamps-build
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check the packaged mod and its compatibility floor
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          # Keep the test harness outside the mod source tree and load the packaged JAR from run/mods.
+          harness="$(mktemp -d)"
+          cp settings.gradle "$harness/settings.gradle"
+          cat >"$harness/build.gradle" <<'GRADLE'
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.143'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+          dependencies {
+              compileOnly files('run/mods/lightestlamp.jar')
+          }
+          neoForge {
+              version = providers.gradleProperty('smokeNeo').get()
+              runs {
+                  gameTestServer {
+                      type = 'gameTestServer'
+                      systemProperty 'neoforge.enabledGameTestNamespaces', 'lightestlamp_smoke'
+                  }
+              }
+              mods {
+                  lightestlamp_smoke {
+                      sourceSet sourceSets.main
+                  }
+              }
+          }
+          GRADLE
+          java_dir="$harness/src/main/java/dev/prefex/lightestlamp/gametest"
+          nbt_dir="$harness/src/main/resources/data/lightestlamp_smoke/structure"
+          meta_dir="$harness/src/main/resources/META-INF"
+          mkdir -p "$java_dir" "$nbt_dir" "$meta_dir" "$harness/run/mods"
+          cat >"$meta_dir/neoforge.mods.toml" <<'TOML'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+          [[mods]]
+          modId="lightestlamp_smoke"
+          version="1.0"
+          displayName="Lightest Lamps CI fixture"
+          [[dependencies.lightestlamp_smoke]]
+          modId="lightestlamp"
+          type="required"
+          versionRange="[6,)"
+          ordering="AFTER"
+          side="BOTH"
+          TOML
+          cat >"$java_dir/LampSmokeTest.java" <<'JAVA'
+          package dev.prefex.lightestlamp.gametest;
+
+          import dev.prefex.lightestlamp.init.ModBlocks;
+          import dev.prefex.lightestlamp.init.ModItems;
+          import dev.prefex.lightestlamp.machine.gascentrifuge.GasCentrifugeBlockEntity;
+          import net.minecraft.core.registries.BuiltInRegistries;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraft.world.item.Items;
+          import net.minecraft.core.BlockPos;
+          import net.minecraft.core.Direction;
+          import net.minecraft.gametest.framework.GameTest;
+          import net.minecraft.gametest.framework.GameTestHelper;
+          import net.minecraft.world.level.LightLayer;
+          import net.minecraft.world.level.block.Blocks;
+          import net.neoforged.fml.common.Mod;
+          import net.neoforged.neoforge.capabilities.Capabilities;
+          import net.neoforged.neoforge.gametest.GameTestHolder;
+          import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+          @Mod("lightestlamp_smoke")
+          @GameTestHolder("lightestlamp_smoke")
+          @PrefixGameTestTemplate(false)
+          public final class LampSmokeTest {
+              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 650)
+              public static void omegaOcclusionAndCleanup(GameTestHelper helper) {
+                  if ("centrifuge".equals(System.getenv("LAMP_MIGRATION_STAGE"))) {
+                      checkCentrifuge(helper);
+                      return;
+                  }
+                  String migrationStage = System.getenv("LAMP_MIGRATION_STAGE");
+                  if (migrationStage != null) {
+                      checkSavedWorld(helper, migrationStage);
+                      return;
+                  }
+                  // The only air inside the shell is three steps from the lamp: a source-spacing cell.
+                  var lamp = new BlockPos(1, 2, 2);
+                  var sealed = new BlockPos(4, 2, 2);
+                  var exposed = new BlockPos(2, 2, 4);
+                  for (int x = 3; x <= 5; x++) {
+                      for (int y = 1; y <= 3; y++) {
+                          for (int z = 1; z <= 3; z++) {
+                              if (x != 4 || y != 2 || z != 2) {
+                                  helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                              }
+                          }
+                      }
+                  }
+                  // GameTest ticks unthrottled, but chunk-light work also uses background threads.
+                  // Leave time for that work without relaxing the actual light assertions.
+                  for (int tick = 1; tick < 650; tick++) {
+                      helper.runAfterDelay(tick, LampSmokeTest::paceTick);
+                  }
+                  int[] exposedBaseline = {-1};
+                  helper.runAfterDelay(40, () -> {
+                      exposedBaseline[0] = light(helper, exposed);
+                      helper.assertTrue(light(helper, sealed) == 0, "Sealed chamber was lit before placing a lamp");
+                      helper.setBlock(lamp, ModBlocks.OMEGA_LAMP.get());
+                  });
+                  helper.runAfterDelay(180, () -> {
+                      helper.assertTrue(light(helper, exposed) > exposedBaseline[0],
+                              "Omega lamp did not raise exposed block light above the pre-lamp baseline");
+                      helper.assertTrue(light(helper, sealed) == 0, "Normal Omega lamp lit sealed Air");
+                      helper.setBlock(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get());
+                  });
+                  helper.runAfterDelay(300, () -> {
+                      helper.assertTrue(helper.getBlockState(sealed).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
+                          "Luminant Omega did not place a light source in the sealed chamber");
+                      helper.assertTrue(light(helper, sealed) > 0, "Luminant Omega lamp did not light sealed Air");
+                      helper.setBlock(lamp, Blocks.AIR);
+                  });
+                  helper.runAfterDelay(450, () -> {
+                      helper.succeedWhen(() -> {
+                          helper.assertTrue(helper.getBlockState(lamp).isAir(), "Lamp position is not air after removal");
+                          helper.assertTrue(helper.getBlockState(sealed).isAir(), "Hidden source remained in the chamber");
+                          helper.assertTrue(light(helper, sealed) == 0, "Block light remained inside after lamp removal");
+                          int exposedAfter = light(helper, exposed);
+                          helper.assertTrue(exposedAfter == exposedBaseline[0],
+                                  "Exposed block light after removal was " + exposedAfter + ", expected baseline " + exposedBaseline[0]
+                                          + "; block: " + helper.getBlockState(exposed));
+                      });
+                  });
+              }
+
+              private static void checkCentrifuge(GameTestHelper helper) {
+                  var pos = new BlockPos(2, 2, 2);
+                  helper.setBlock(pos, ModBlocks.GLOWSTONE_CENTRIFUGE.get());
+                  var entity = helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+                  helper.assertTrue(entity instanceof GasCentrifugeBlockEntity, "Gas Centrifuge block entity missing");
+                  var machine = (GasCentrifugeBlockEntity) entity;
+                  var energy = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                          helper.absolutePos(pos), Direction.NORTH);
+                  helper.assertTrue(energy != null, "Centrifuge energy capability missing");
+                  var rateRegistries = helper.getLevel().registryAccess();
+                  for (int mode : new int[]{0, 1, 2, 1}) {
+                      var state = machine.saveWithoutMetadata(rateRegistries);
+                      state.putInt("OperatingMode", mode);
+                      state.putInt("Power", 0);
+                      machine.loadWithComponents(state, rateRegistries);
+                      int expected = mode == 2 ? 286 : 164;
+                      int simulated = energy.receiveEnergy(1000, true);
+                      helper.assertTrue(simulated == expected && energy.getEnergyStored() == 0,
+                              "Wrong simulated cable intake in mode " + mode + ": " + simulated);
+                      int accepted = energy.receiveEnergy(1000, false);
+                      helper.assertTrue(accepted == expected && energy.getEnergyStored() == expected,
+                              "Wrong actual cable intake in mode " + mode + ": " + accepted);
+                      System.out.println("Centrifuge cable intake: mode=" + mode + ", FE=" + accepted);
+                  }
+                  // Use the persisted mode, which exists in both builds, rather than a candidate-only setter.
+                  var registries = helper.getLevel().registryAccess();
+                  var data = machine.saveWithoutMetadata(registries);
+                  data.putInt("OperatingMode", 1);
+                  data.putInt("LiquidMode", 1);
+                  machine.loadWithComponents(data, registries);
+                  machine.getEnergyStorage().setEnergy(machine.getEnergyStorage().getMaxEnergyStored());
+                  int initialEnergy = machine.getEnergyStorage().getEnergyStored();
+                  machine.setItem(0, new ItemStack(ModItems.BASIC_FILTER.get()));
+                  machine.setItem(1, new ItemStack(Items.GLOWSTONE_DUST, 16));
+                  helper.assertTrue(!BuiltInRegistries.ITEM.containsKey(
+                          ResourceLocation.fromNamespaceAndPath("lightestlamp", "bromine_filter")),
+                          "Obsolete Bromine Filter was registered");
+                  for (int tick : new int[]{1, 40, 80, 120, 160, 240, 450, 640}) {
+                      helper.runAfterDelay(tick, () -> System.out.println("Centrifuge tick " + tick + ": " + centrifugeState(machine)));
+                  }
+                  helper.succeedWhen(() -> {
+                      helper.assertTrue(machine.getItem(2).is(ModItems.NEON_DUST.get())
+                              && machine.getItem(2).getCount() == 1, "First output was not one Neon Dust: " + centrifugeState(machine));
+                      helper.assertTrue(machine.getItem(3).is(ModItems.ARGON_DUST.get())
+                              && machine.getItem(3).getCount() == 1, "Second output was not one Argon Dust");
+                      helper.assertTrue(machine.getItem(4).is(ModItems.KRYPTON_PILE.get())
+                              && machine.getItem(4).getCount() == 1, "Third output was not one Krypton Pile");
+                      helper.assertTrue(machine.getItem(5).isEmpty(), "Unexpected fourth output");
+                      helper.assertTrue(machine.getItem(0).getDamageValue() == 1, "Filter did not take one point of wear");
+                      helper.assertTrue(machine.getItem(1).getCount() < 16, "Machine did not consume Glowstone Dust");
+                      helper.assertTrue(machine.getEnergyStorage().getEnergyStored() < initialEnergy, "Powered mode did not consume energy");
+                  });
+              }
+
+              private static String centrifugeState(GasCentrifugeBlockEntity machine) {
+                  var saved = machine.saveWithoutMetadata(machine.getLevel().registryAccess());
+                  return "mode=" + saved.getInt("OperatingMode") + ", fuelTicks=" + saved.getInt("BurnTime")
+                          + ", progress=" + saved.getInt("CookTime") + "/" + saved.getInt("CookTimeTotal")
+                          + ", energy=" + machine.getEnergyStorage().getEnergyStored()
+                          + ", input=" + machine.getItem(1) + ", outputs=" + machine.getItem(2) + "/"
+                          + machine.getItem(3) + "/" + machine.getItem(4) + "/" + machine.getItem(5);
+              }
+
+              private static void checkSavedWorld(GameTestHelper helper, String stage) {
+                  var level = helper.getLevel();
+                  // Fixed coordinates keep this fixture outside the per-launch GameTest structure.
+                  var lamp = new BlockPos(1000, 70, 1000);
+                  var chamber = lamp.offset(3, 0, 0);
+                  var marker = lamp.offset(0, -2, 0);
+                  var machinePos = lamp.offset(0, 0, 3);
+                  level.setChunkForced(lamp.getX() >> 4, lamp.getZ() >> 4, true);
+                  level.getChunkAt(lamp);
+                  for (int tick = 1; tick < 650; tick++) {
+                      helper.runAfterDelay(tick, LampSmokeTest::paceTick);
+                  }
+
+                  if (stage.equals("seed")) {
+                      helper.assertTrue(level.getBlockState(marker).isAir(), "Seed world was not clean");
+                      level.setBlockAndUpdate(marker, Blocks.GOLD_BLOCK.defaultBlockState());
+                      level.setBlockAndUpdate(machinePos, ModBlocks.GLOWSTONE_CENTRIFUGE.get().defaultBlockState());
+                      var machine = level.getBlockEntity(machinePos);
+                      helper.assertTrue(machine instanceof GasCentrifugeBlockEntity, "Seed Gas Centrifuge missing");
+                      var machineData = machine.saveWithoutMetadata(level.registryAccess());
+                      machineData.putInt("OperatingMode", 2);
+                      machine.loadWithComponents(machineData, level.registryAccess());
+                      helper.assertTrue(machine.saveWithoutMetadata(level.registryAccess()).getInt("OperatingMode") == 2,
+                              "Could not seed the saved overclocked mode");
+                      for (int x = -1; x <= 1; x++) {
+                          for (int y = -1; y <= 1; y++) {
+                              for (int z = -1; z <= 1; z++) {
+                                  if (x != 0 || y != 0 || z != 0) {
+                                      level.setBlockAndUpdate(chamber.offset(x, y, z), Blocks.STONE.defaultBlockState());
+                                  }
+                              }
+                          }
+                      }
+                      level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState());
+                      helper.runAfterDelay(180, () -> helper.succeedWhen(() -> assertSavedLight(helper, lamp, chamber)));
+                      return;
+                  }
+
+                  helper.assertTrue(level.getBlockState(marker).is(Blocks.GOLD_BLOCK),
+                          "Expected the same saved world, not a new world");
+                  helper.assertTrue(level.getBlockState(chamber.above()).is(Blocks.STONE), "Saved chamber wall was missing");
+                  var loadedMachine = level.getBlockEntity(machinePos);
+                  helper.assertTrue(loadedMachine instanceof GasCentrifugeBlockEntity, "Saved Gas Centrifuge was missing");
+                  helper.assertTrue(loadedMachine.saveWithoutMetadata(level.registryAccess()).getInt("OperatingMode") == 2,
+                          "The saved Gas Centrifuge lost its overclock setting");
+                  var savedEnergy = level.getCapability(Capabilities.EnergyStorage.BLOCK, machinePos, Direction.NORTH);
+                  helper.assertTrue(savedEnergy != null && savedEnergy.receiveEnergy(1000, true) == 286,
+                          "The saved Gas Centrifuge lost its overclocked cable intake rate");
+                  if (stage.equals("upgrade")) {
+                      helper.runAfterDelay(180, () -> {
+                          assertSavedLight(helper, lamp, chamber);
+                          level.setBlockAndUpdate(lamp, Blocks.AIR.defaultBlockState());
+                      });
+                  } else {
+                      helper.assertTrue(stage.equals("reload"), "Unknown saved-world test stage: " + stage);
+                  }
+                  helper.runAfterDelay(440, () -> helper.succeedWhen(() -> {
+                      helper.assertTrue(level.getBlockState(lamp).isAir(), "Lamp remained after removal or reload");
+                      helper.assertTrue(level.getBlockState(chamber).isAir(), "Hidden source remained after removal or reload");
+                      helper.assertTrue(level.getBrightness(LightLayer.BLOCK, chamber) == 0,
+                              "Block light remained in the saved chamber");
+                  }));
+              }
+
+              private static void assertSavedLight(GameTestHelper helper, BlockPos lamp, BlockPos chamber) {
+                  var level = helper.getLevel();
+                  helper.assertTrue(level.getBlockState(lamp).is(ModBlocks.LUMINANT_OMEGA_LAMP.get()),
+                          "Luminant Omega was missing from the saved fixture");
+                  helper.assertTrue(level.getBlockState(chamber).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
+                          "Hidden light source was missing from the saved fixture");
+                  helper.assertTrue(level.getBrightness(LightLayer.BLOCK, chamber) > 0,
+                          "Saved chamber was dark with Luminant Omega present");
+              }
+
+              private static void paceTick() {
+                  try {
+                      Thread.sleep(10);
+                  } catch (InterruptedException interrupted) {
+                      Thread.currentThread().interrupt();
+                      throw new IllegalStateException("Interrupted while pacing GameTest", interrupted);
+                  }
+              }
+
+              private static int light(GameTestHelper helper, BlockPos relative) {
+                  return helper.getLevel().getBrightness(LightLayer.BLOCK, helper.absolutePos(relative));
+              }
+          }
+          JAVA
+          python3 - "$nbt_dir/lamp_smoke_empty.nbt" <<'PY'
+          import gzip, struct, sys
+          def utf(s):
+              b = s.encode("utf-8")
+              return struct.pack(">H", len(b)) + b
+          def tag(t, name, payload):
+              return bytes([t]) + utf(name) + payload
+          def list_tag(name, element, *values):
+              return tag(9, name, bytes([element]) + struct.pack(">i", len(values)) + b"".join(values))
+          palette = tag(8, "Name", utf("minecraft:air")) + b"\x00"
+          root = tag(3, "DataVersion", struct.pack(">i", 3955))
+          root += list_tag("size", 3, *(struct.pack(">i", n) for n in (8, 6, 8)))
+          root += list_tag("palette", 10, palette) + list_tag("blocks", 10) + list_tag("entities", 10)
+          with gzip.open(sys.argv[1], "wb") as stream:
+              stream.write(tag(10, "", root + b"\x00"))
+          PY
+          release_jar="build/libs/lightestlamp-$(sed -n 's/^mod_version=//p' gradle.properties).jar"
+          minimum="$(sed -n 's/^neo_min_version=//p' gradle.properties)"
+          build_target="$(sed -n 's/^neo_version=//p' gradle.properties)"
+          unzip -p "$release_jar" META-INF/neoforge.mods.toml | grep -Fx "versionRange=\"[$minimum,)\""
+          cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
+          failed=0
+          for neo in "$minimum" 21.1.266 "$build_target"; do
+            rm -rf "$harness/run/world"
+            echo "::group::Packaged JAR on NeoForge $neo"
+            if ! bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$neo" runGameTestServer; then
+              echo "::error::Packaged JAR failed on NeoForge $neo"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          if [ "$failed" -ne 0 ]; then exit "$failed"; fi
+
+          # Build a disposable 6.0.3 world and confirm it is the same world after both restarts.
+          rm -rf "$harness/run/world"
+          python3 - "$harness/run/mods/lightestlamp.jar" <<'PY'
+          import hashlib, json, pathlib, sys, urllib.parse, urllib.request
+
+          def download(url, limit):
+              req = urllib.request.Request(url, headers={"User-Agent": "DcZipPL/LightestLamps-CI"})
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  data = response.read(limit + 1)
+              if len(data) > limit:
+                  raise RuntimeError("Unexpectedly large Modrinth response")
+              return data
+
+          release = json.loads(download("https://api.modrinth.com/v2/version/qVbDBvTB", 200000))
+          assert release["project_id"] == "nDmvYbga" and release["version_number"] == "6.0.3"
+          assert "1.21.1" in release["game_versions"] and "neoforge" in release["loaders"]
+          jar = next(f for f in release["files"] if f["filename"] == "lightestlamp-6.0.3.jar")
+          url = urllib.parse.urlparse(jar["url"])
+          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
+          data = download(jar["url"], 20_000_000)
+          assert hashlib.sha512(data).hexdigest() == jar["hashes"]["sha512"]
+          pathlib.Path(sys.argv[1]).write_bytes(data)
+          PY
+          echo "::group::Compare candidate content with published Lightest Lamps 6.0.3"
+          python3 - "$harness/run/mods/lightestlamp.jar" "$release_jar" <<'PY'
+          import sys, zipfile
+
+          def entries(path):
+              with zipfile.ZipFile(path) as jar:
+                  return {name: jar.read(name) for name in jar.namelist()
+                          if not name.endswith("/") and not name.startswith("META-INF/")}
+
+          old, new = map(entries, sys.argv[1:])
+          for name, delta in (
+              ("Added", sorted(new.keys() - old.keys())),
+              ("Removed", sorted(old.keys() - new.keys())),
+              ("Changed", sorted(k for k in old.keys() & new.keys() if old[k] != new[k])),
+          ):
+              print(f"{name} entries: {len(delta)}")
+              for item in delta[:60]:
+                  print(f"  {item}")
+          PY
+          echo "::endgroup::"
+
+          echo "::group::Powered Gas Centrifuge in published Lightest Lamps 6.0.3"
+          centrifuge_failed=0
+          LAMP_MIGRATION_STAGE=centrifuge bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer || centrifuge_failed=1
+          echo "::endgroup::"
+          rm -rf "$harness/run/world"
+          echo "::group::Create a disposable world using published Lightest Lamps 6.0.3"
+          LAMP_MIGRATION_STAGE=seed bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.248 runGameTestServer
+          test -s "$harness/run/world/level.dat"
+          test -s "$harness/run/world/region/r.1.1.mca"
+          echo "::endgroup::"
+
+          cp "$release_jar" "$harness/run/mods/lightestlamp.jar"
+          echo "::group::Open the 6.0.3 world and remove the saved lamp"
+          LAMP_MIGRATION_STAGE=upgrade bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          echo "::endgroup::"
+          echo "::group::Reopen the updated world and check that the light source did not return"
+          LAMP_MIGRATION_STAGE=reload bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          echo "::endgroup::"
+          echo "::group::Powered Gas Centrifuge in the packaged candidate"
+          rm -rf "$harness/run/world"
+          LAMP_MIGRATION_STAGE=centrifuge bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          echo "::endgroup::"
+          exit "$centrifuge_failed"

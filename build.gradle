@@ -85,6 +85,11 @@ neoForge {
             sourceSet sourceSets.main
         }
     }
+
+    unitTest {
+        enable()
+        testedMod = mods.getByName(project.mod_id)
+    }
 }
 
 configurations {
@@ -94,6 +99,7 @@ configurations {
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
@@ -111,7 +117,7 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     def replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
+            neo_min_version        : neo_min_version,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
@@ -132,6 +138,9 @@ neoForge.ideSyncTask generateModMetadata
 
 test {
     useJUnitPlatform()
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+    }
 }
 
 publishing {

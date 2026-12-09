@@ -35,7 +35,7 @@ public class Main
 
         modEventBus.addListener(Networking::register);
         modEventBus.addListener(Main::registerCapabilities);
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.COMMON_CONFIG);
+        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SERVER_CONFIG);
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
