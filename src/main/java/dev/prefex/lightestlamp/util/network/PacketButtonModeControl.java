@@ -34,19 +34,10 @@ public record PacketButtonModeControl(BlockPos pos, int mode) implements CustomP
         }
 
         if (player.level().getBlockEntity(payload.pos) instanceof GasCentrifugeBlockEntity blockEntity
-                && isAllowed(payload.mode)) {
+                && Config.ENERGY_MODE.get().allows(payload.mode)) {
             blockEntity.setLiquidMode(payload.mode);
             blockEntity.setChanged();
         }
     }
 
-    private static boolean isAllowed(int mode) {
-        return switch (Config.ENERGY_MODE.get()) {
-            case passive_only -> mode == 0;
-            case energy_only -> mode != 0;
-            case no_overclocking -> mode == 1;
-            case no_overclocking_with_passive -> mode != 2;
-            case both -> true;
-        };
-    }
 }

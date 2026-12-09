@@ -273,6 +273,12 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		if (pLevel.isClientSide || !(pBlockEntity instanceof GasCentrifugeBlockEntity blockEntity)) {
 			return;
 		}
+		int mode = blockEntity.getLiquidMode();
+		int permittedMode = Config.ENERGY_MODE.get().normalize(mode);
+		if (mode != permittedMode) {
+			blockEntity.setLiquidMode(permittedMode);
+			blockEntity.setChanged();
+		}
 		boolean flag = blockEntity.isBurning();
 		boolean flag1 = false;
 		ItemStack filter = blockEntity.items.get(0);

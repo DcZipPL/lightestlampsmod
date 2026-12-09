@@ -49,11 +49,47 @@ public class Config {
         SERVER_BUILDER.pop();
     }
 
-    public enum EnergyModes{
+    public enum EnergyModes {
         passive_only,
         both,
         energy_only,
         no_overclocking,
-        no_overclocking_with_passive
+        no_overclocking_with_passive;
+
+        public boolean allows(int mode) {
+            if (mode < 0 || mode > 2) {
+                return false;
+            }
+            return switch (this) {
+                case passive_only -> mode == 0;
+                case both -> true;
+                case energy_only -> mode != 0;
+                case no_overclocking -> mode == 1;
+                case no_overclocking_with_passive -> mode != 2;
+            };
+        }
+
+        public int normalize(int mode) {
+            if (allows(mode)) {
+                return mode;
+            }
+            return switch (this) {
+                case passive_only -> 0;
+                case energy_only, no_overclocking -> 1;
+                case no_overclocking_with_passive -> Math.clamp(mode, 0, 1);
+                case both -> Math.clamp(mode, 0, 2);
+            };
+        }
+
+        public int next(int mode) {
+            int current = normalize(mode);
+            for (int step = 1; step <= 3; step++) {
+                int candidate = (current + step) % 3;
+                if (allows(candidate)) {
+                    return candidate;
+                }
+            }
+            return current;
+        }
     }
 }
