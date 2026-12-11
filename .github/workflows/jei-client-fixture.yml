@@ -1,0 +1,84 @@
+name: JEI client fixture
+on:
+  push:
+    branches:
+      - maintenance/jei-client-test
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install virtual display utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+      - name: Set up the exact baseline profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/lightest-client/evidence"
+          cd "${RUNNER_TEMP}/lightest-client"
+          curl -fsSL --retry 3 --max-time 120 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
+          echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request
+          for version_id, expected_version, destination, pinned in [
+              ("qVbDBvTB", "6.0.3", "lightest.jar", "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"),
+              ("Eynzc0hl", "19.76.1.484", "jei.jar", "ba1534370217b888f4cec4381139029745ff99339fe8b0a787c10d9aa1544d178fa621766a26b01a4ea6503a249e1a3ae20275de5787aa107dff4ac007d9a9e8"),
+          ]:
+              with urllib.request.urlopen("https://api.modrinth.com/v2/version/" + version_id, timeout=30) as f:
+                  version = json.load(f)
+              assert version["version_number"] == expected_version and "neoforge" in version["loaders"] and "1.21.1" in version["game_versions"]
+              jar = next(x for x in version["files"] if x["primary"])
+              assert urllib.parse.urlparse(jar["url"]).scheme == "https"
+              assert urllib.parse.urlparse(jar["url"]).hostname == "cdn.modrinth.com"
+              with urllib.request.urlopen(jar["url"], timeout=45) as f:
+                  content = f.read(12_000_001)
+              assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == pinned == jar["hashes"]["sha512"]
+              pathlib.Path(destination).write_bytes(content)
+          PY
+          cat > fixture.json <<'JSON'
+          {
+            "name":"lightest-jei",
+            "targets":[{"minecraft":"1.21.1","loader":"neoforge","loaderVersion":"21.1.268"}],
+            "mods":[{"path":"lightest.jar"},{"path":"jei.jar"}],
+            "jvm":{"memoryMb":2560},
+            "display":{"mode":"window","width":1200,"height":800,"softwareGl":"on","maxFps":30},
+            "account":{"type":"offline","username":"LightestTest"},
+            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":120},
+            "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
+          }
+          JSON
+          cat > observe.sh <<'SH'
+          set -euo pipefail
+          java -jar verity-cli.jar --home test-home run --display window --logs fixture.json > evidence/launch.log 2>&1 &
+          client=$!
+          until timeout 480 bash -c 'while ! xdotool search --onlyvisible --name "Minecraft" > evidence/windows.txt 2>/dev/null; do sleep 2; done'; do
+            echo "Minecraft window unavailable"; exit 1
+          done
+          sleep 25
+          kill -0 "$client"
+          import -window root evidence/baseline-window.png
+          wait "$client"
+          SH
+      - name: Capture the baseline graphical client
+        shell: bash
+        run: |
+          cd "${RUNNER_TEMP}/lightest-client"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jei-client-baseline-evidence
+          path: |
+            ${{ runner.temp }}/lightest-client/evidence
+            ${{ runner.temp }}/lightest-client/test-home/runs/**/report.json
+          retention-days: 7
+          if-no-files-found: warn
