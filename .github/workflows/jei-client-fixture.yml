@@ -43,15 +43,19 @@ jobs:
               assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == pinned == jar["hashes"]["sha512"]
               pathlib.Path(destination).write_bytes(content)
           PY
+          # Only the level descriptor from a disposable fixture, not user worlds.
+          printf '%s' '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' | base64 -d > fixture-level.dat
           cat > fixture.json <<'JSON'
           {
             "name":"lightest-jei",
             "targets":[{"minecraft":"1.21.1","loader":"neoforge","loaderVersion":"21.1.268"}],
-            "mods":[{"path":"lightest.jar"},{"path":"jei.jar"}],
+            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"}],
+            "files":[{"from":"fixture-level.dat","to":"saves/jei-fixture/level.dat"}],
+            "game":{"args":["--quickPlaySingleplayer","jei-fixture"]},
             "jvm":{"memoryMb":2560},
             "display":{"mode":"window","width":1200,"height":800,"softwareGl":"on","maxFps":30},
             "account":{"type":"offline","username":"LightestTest"},
-            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":120},
+            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":240},
             "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
           }
           JSON
@@ -64,9 +68,18 @@ jobs:
             wait "$client" || true
             exit 1
           fi
-          sleep 25
-          kill -0 "$client"
-          import -window root evidence/baseline-window.png
+          if ! timeout 150 bash -c 'until grep -Fq "LightestTest joined the game" evidence/launch.log; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client"; then
+            import -window root evidence/unexpected-window.png || true
+            echo "Disposable fixture world was not entered"
+            exit 1
+          fi
+          grep -E 'Just Enough Items 19\.76\.1\.484 \(jei\)' evidence/launch.log
+          window="$(head -n1 evidence/windows.txt)"
+          xdotool windowfocus --sync "$window"
+          sleep 10
+          xdotool key e
+          sleep 3
+          import -window root evidence/baseline-inventory.png
           wait "$client"
           SH
       - name: Capture the baseline graphical client
