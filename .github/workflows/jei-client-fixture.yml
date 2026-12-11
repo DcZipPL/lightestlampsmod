@@ -59,9 +59,11 @@ jobs:
           set -euo pipefail
           java -jar verity-cli.jar --home test-home run --display window --logs fixture.json > evidence/launch.log 2>&1 &
           client=$!
-          until timeout 480 bash -c 'while ! xdotool search --onlyvisible --name "Minecraft" > evidence/windows.txt 2>/dev/null; do sleep 2; done'; do
-            echo "Minecraft window unavailable"; exit 1
-          done
+          if ! timeout 480 bash -c 'while ! xdotool search --onlyvisible --name "Minecraft" > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client"; then
+            echo "Minecraft window unavailable"
+            wait "$client" || true
+            exit 1
+          fi
           sleep 25
           kill -0 "$client"
           import -window root evidence/baseline-window.png
