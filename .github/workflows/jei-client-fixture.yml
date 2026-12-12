@@ -56,7 +56,7 @@ jobs:
             "jvm":{"memoryMb":2560},
             "display":{"mode":"window","width":1200,"height":800,"softwareGl":"on","maxFps":30},
             "account":{"type":"offline","username":"LightestTest"},
-            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":240},
+            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":90},
             "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
           }
           JSON
@@ -82,6 +82,15 @@ jobs:
           xdotool key e
           sleep 3
           import -window root evidence/baseline-inventory.png
+          xdotool mousemove 1045 804 click 1 type --clearmodifiers 'neon dust'
+          sleep 2
+          xdotool mousemove 979 160
+          sleep 1
+          import -window root evidence/neon-search.png
+          xdotool key r
+          sleep 2
+          xdotool mousemove 320 740
+          import -window root evidence/neon-recipe.png
           wait "$client"
           SH
       - name: Capture the baseline graphical client
