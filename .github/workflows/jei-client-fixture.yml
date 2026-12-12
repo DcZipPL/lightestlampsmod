@@ -91,6 +91,10 @@ jobs:
           sleep 2
           xdotool mousemove 320 740
           import -window root evidence/neon-recipe.png
+          xdotool mousemove 456 157 click 1
+          sleep 2
+          xdotool mousemove 320 740
+          import -window root evidence/centrifuge-recipes.png
           wait "$client"
           SH
       - name: Capture the baseline graphical client
