@@ -31,6 +31,7 @@ jobs:
           for version_id, expected_version, destination, pinned in [
               ("qVbDBvTB", "6.0.3", "lightest.jar", "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"),
               ("Eynzc0hl", "19.76.1.484", "jei.jar", "ba1534370217b888f4cec4381139029745ff99339fe8b0a787c10d9aa1544d178fa621766a26b01a4ea6503a249e1a3ae20275de5787aa107dff4ac007d9a9e8"),
+              ("sL7Ghaz1", "0.6.10", "mezz-config.jar", "f9848590311ae1f2c9a20efcfd7485846a011deccf85c2eee17cbed141b8d88f3e62e3733bbf0cd6b0714f59deca5470f50780750358d3ae2b1fd6597b209ccb"),
           ]:
               with urllib.request.urlopen("https://api.modrinth.com/v2/version/" + version_id, timeout=30) as f:
                   version = json.load(f)
@@ -49,7 +50,7 @@ jobs:
           {
             "name":"lightest-jei",
             "targets":[{"minecraft":"1.21.1","loader":"neoforge","loaderVersion":"21.1.268"}],
-            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"}],
+            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"},{"path":"mezz-config.jar","match":"always"}],
             "files":[{"from":"fixture-level.dat","to":"saves/jei-fixture/level.dat"}],
             "game":{"args":["--quickPlaySingleplayer","jei-fixture"]},
             "jvm":{"memoryMb":2560},
@@ -74,6 +75,7 @@ jobs:
             exit 1
           fi
           grep -E 'Just Enough Items 19\.76\.1\.484 \(jei\)' evidence/launch.log
+          grep -Fq "MezzConfig" evidence/launch.log
           window="$(head -n1 evidence/windows.txt)"
           xdotool windowfocus --sync "$window"
           sleep 10
