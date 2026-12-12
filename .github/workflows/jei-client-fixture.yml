@@ -87,7 +87,7 @@ jobs:
           xdotool mousemove 979 160
           sleep 1
           import -window root evidence/neon-search.png
-          xdotool key r
+          xdotool click 1
           sleep 2
           xdotool mousemove 320 740
           import -window root evidence/neon-recipe.png
