@@ -25,6 +25,7 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 48328563909
           artifact-ids: 16296883518
+          merge-multiple: true
           path: ${{ runner.temp }}/lightest-client/candidate-download
       - name: Set up the exact baseline profile
         shell: bash
