@@ -95,6 +95,28 @@ jobs:
           sleep 2
           xdotool mousemove 320 740
           import -window root evidence/centrifuge-recipes.png
+          xdotool mousemove 474 662
+          sleep 1
+          import -window root evidence/neon-filter.png
+          xdotool mousemove 890 759 click 1
+          xdotool mousemove 900 262 click 1
+          sleep 2
+          xdotool mousemove 475 416
+          sleep 1
+          import -window root evidence/basic-page.png
+          xdotool mousemove 890 513 click 1
+          sleep 8
+          import -window root evidence/bookmarked-recipes.png
+          find test-home/instances -name bookmarks.json -type f -print > evidence/bookmark-paths.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          paths = Path("evidence/bookmark-paths.txt").read_text().splitlines()
+          assert len(paths) == 1, paths
+          data = Path(paths[0]).read_text()
+          Path("evidence/bookmarks.json").write_text(data)
+          assert "lightestlamp:extracted/basic_filter" in data, data
+          assert "lightestlamp:extracted/neon_filter" in data, data
+          PY
           wait "$client"
           SH
       - name: Capture the baseline graphical client
