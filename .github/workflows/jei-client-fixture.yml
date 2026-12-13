@@ -5,10 +5,11 @@ on:
       - maintenance/jei-client-test
 permissions:
   contents: read
+  actions: read
 jobs:
   baseline:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 24
     steps:
       - uses: actions/setup-java@v6
         with:
@@ -18,12 +19,20 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+      - name: Fetch exact packaged candidate
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48328563909
+          artifact-ids: 16296883518
+          path: ${{ runner.temp }}/lightest-client/candidate-download
       - name: Set up the exact baseline profile
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/lightest-client/evidence"
           cd "${RUNNER_TEMP}/lightest-client"
+          echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  candidate-download/lightestlamp-6.0.4.jar' | sha256sum -c
           curl -fsSL --retry 3 --max-time 120 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
           echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
           python3 - <<'PY'
@@ -62,26 +71,48 @@ jobs:
           JSON
           cat > observe.sh <<'SH'
           set -euo pipefail
-          java -jar verity-cli.jar --home test-home run --display window --logs fixture.json > evidence/launch.log 2>&1 &
+          phase="${1:-seed}"
+          version="${2:-6.0.3}"
+          mkdir -p "evidence/$phase"
+          log="evidence/$phase/launch.log"
+          java -jar verity-cli.jar --home test-home run --display window --logs fixture.json > "$log" 2>&1 &
           client=$!
           if ! timeout 480 bash -c 'while ! xdotool search --onlyvisible --name "Minecraft" > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client"; then
             echo "Minecraft window unavailable"
             wait "$client" || true
             exit 1
           fi
-          if ! timeout 150 bash -c 'until grep -Fq "LightestTest joined the game" evidence/launch.log; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client"; then
-            import -window root evidence/unexpected-window.png || true
+          if ! timeout 150 bash -c 'until grep -Fq "LightestTest joined the game" "$2"; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client" "$log"; then
+            import -window root "evidence/$phase/unexpected-window.png" || true
             echo "Disposable fixture world was not entered"
             exit 1
           fi
-          grep -E 'Just Enough Items 19\.76\.1\.484 \(jei\)' evidence/launch.log
-          grep -Fq "MezzConfig" evidence/launch.log
+          grep -E 'Just Enough Items 19\.76\.1\.484 \(jei\)' "$log"
+          grep -Fq "MezzConfig" "$log"
+          grep -Fq "Lightest Lamps $version (lightestlamp)" "$log"
           window="$(head -n1 evidence/windows.txt)"
           xdotool windowfocus --sync "$window"
           sleep 10
           xdotool key e
           sleep 3
-          import -window root evidence/baseline-inventory.png
+          import -window root "evidence/$phase/inventory.png"
+          if [[ "$phase" != seed ]]; then
+            # Left click a recipe bookmark, capture the whole recipe and filter tooltip.
+            xdotool mousemove 85 160 click 1
+            sleep 2
+            xdotool mousemove 475 415
+            sleep 2
+            import -window root "evidence/$phase/neon.png"
+            xdotool key Escape
+            sleep 2
+            xdotool mousemove 139 160 click 1
+            sleep 2
+            xdotool mousemove 475 415
+            sleep 2
+            import -window root "evidence/$phase/basic.png"
+            wait "$client"
+            exit
+          fi
           xdotool mousemove 1045 804 click 1 type --clearmodifiers 'neon dust'
           sleep 2
           xdotool mousemove 979 160
@@ -124,6 +155,27 @@ jobs:
         run: |
           cd "${RUNNER_TEMP}/lightest-client"
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Reopen the bookmarks with 6.0.3, then swap only Lightest Lamps
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/lightest-client"
+          instance=test-home/instances/lightest-jei/1.21.1-neoforge-21.1.268/game
+          bookmarks=config/jei/world/local/jei-fixture/bookmarks.json
+          cmp evidence/bookmarks.json "$instance/$bookmarks"
+          cp -a "$instance/saves" saved-worlds
+          cp -a "$instance/config/jei" saved-jei-config
+          jq 'del(.files)' fixture.json > relaunch.json
+          mv relaunch.json fixture.json
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh control 6.0.3
+          cmp evidence/bookmarks.json "$instance/$bookmarks"
+          mv "$instance/saves" control-saves
+          mv "$instance/config/jei" control-jei-config
+          cp -a saved-worlds "$instance/saves"
+          cp -a saved-jei-config "$instance/config/jei"
+          cp candidate-download/lightestlamp-6.0.4.jar lightest.jar
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh candidate 6.0.4
+          cmp evidence/bookmarks.json "$instance/$bookmarks"
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
