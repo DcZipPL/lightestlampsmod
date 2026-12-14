@@ -1,0 +1,186 @@
+name: Jungle Lantern crop parity
+on:
+  push:
+    branches:
+      - maintenance/jei-client-test
+    paths:
+      - .github/workflows/jungle-crop-parity.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  crop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: f509b4f5db994432295b111ec2142c319cd26188
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48328563909
+          artifact-ids: 16296883518
+          merge-multiple: true
+          path: candidate-fixture
+      - name: Compare exact JARs on a deterministic server tick
+        shell: bash
+        run: |
+          set -euo pipefail
+          harness="$(mktemp -d)"
+          cp settings.gradle "$harness/settings.gradle"
+          cat >"$harness/build.gradle" <<'GRADLE'
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.143'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+          dependencies {
+              compileOnly files('run/mods/lightestlamp.jar')
+          }
+          neoForge {
+              version = providers.gradleProperty('smokeNeo').get()
+              runs {
+                  gameTestServer {
+                      type = 'gameTestServer'
+                      systemProperty 'neoforge.enabledGameTestNamespaces', 'lightestlamp_smoke'
+                  }
+              }
+              mods {
+                  lightestlamp_smoke {
+                      sourceSet sourceSets.main
+                  }
+              }
+          }
+          GRADLE
+          java_dir="$harness/src/main/java/dev/prefex/lightestlamp/gametest"
+          nbt_dir="$harness/src/main/resources/data/lightestlamp_smoke/structure"
+          meta_dir="$harness/src/main/resources/META-INF"
+          mkdir -p "$java_dir" "$nbt_dir" "$meta_dir" "$harness/run/mods"
+          cat >"$meta_dir/neoforge.mods.toml" <<'TOML'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+          [[mods]]
+          modId="lightestlamp_smoke"
+          version="1.0"
+          displayName="Lightest Lamps CI fixture"
+          [[dependencies.lightestlamp_smoke]]
+          modId="lightestlamp"
+          type="required"
+          versionRange="[6,)"
+          ordering="AFTER"
+          side="BOTH"
+          TOML
+          cat >"$java_dir/LampCropParityTest.java" <<'JAVA'
+          package dev.prefex.lightestlamp.gametest;
+
+          import net.minecraft.core.BlockPos;
+          import net.minecraft.core.registries.BuiltInRegistries;
+          import net.minecraft.gametest.framework.GameTest;
+          import net.minecraft.gametest.framework.GameTestHelper;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.util.RandomSource;
+          import net.minecraft.world.level.block.Blocks;
+          import net.minecraft.world.level.block.CropBlock;
+          import net.neoforged.fml.common.Mod;
+          import net.neoforged.neoforge.gametest.GameTestHolder;
+          import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+          @Mod("lightestlamp_smoke")
+          @GameTestHolder("lightestlamp_smoke")
+          @PrefixGameTestTemplate(false)
+          public final class LampCropParityTest {
+              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 200)
+              public static void jungleLanternTick(GameTestHelper helper) {
+                  var level = helper.getLevel();
+                  var lantern = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("lightestlamp:jungle_lantern"));
+                  helper.assertTrue(lantern != Blocks.AIR, "Jungle Lantern fixture found no registered block");
+                  var crop = (CropBlock) Blocks.WHEAT;
+                  BlockPos soilPos = helper.absolutePos(new BlockPos(3, 1, 3));
+                  BlockPos cropPos = soilPos.above();
+                  BlockPos lampPos = cropPos.above();
+                  level.setBlockAndUpdate(soilPos, Blocks.FARMLAND.defaultBlockState());
+                  level.setBlockAndUpdate(cropPos, crop.getStateForAge(0));
+                  level.setBlockAndUpdate(lampPos, lantern.defaultBlockState());
+                  var lampState = level.getBlockState(lampPos);
+                  helper.assertTrue(lampState.is(lantern) && level.getBlockState(cropPos).is(crop),
+                          "Fixture did not keep both blocks before the tick");
+
+                  long seed;
+                  for (seed = 0; seed < 100_000; seed++) {
+                      var rng = RandomSource.create(seed);
+                      if (rng.nextInt(6) == 3 && rng.nextInt(6) == 5 && rng.nextInt(6) == 3) break;
+                  }
+                  helper.assertTrue(seed < 100_000, "No deterministic seed for the crop just below the lamp");
+                  lampState.randomTick(level, lampPos, RandomSource.create(seed));
+                  var sampled = level.getBlockState(cropPos);
+                  var afterLamp = level.getBlockState(lampPos);
+                  helper.assertTrue(sampled.is(crop), "The sampled wheat disappeared");
+                  int age = crop.getAge(sampled);
+                  System.out.println("JUNGLE_CROP_PARITY: age=" + age + " lamp=" + afterLamp);
+                  if ("known_bad".equals(System.getenv("CROP_EXPECTATION"))) {
+                      helper.assertTrue(age == 0 && !afterLamp.is(lantern),
+                              "Expected the old candidate to leave the crop unchanged and replace the lantern");
+                  } else {
+                      helper.assertTrue(age == 1 && afterLamp.is(lantern),
+                              "Expected only the sampled crop to advance from age 0 to 1");
+                  }
+                  helper.succeed();
+              }
+          }
+          JAVA
+          python3 - "$nbt_dir/lamp_smoke_empty.nbt" <<'PY'
+          import gzip, struct, sys
+          def utf(s):
+              b = s.encode("utf-8")
+              return struct.pack(">H", len(b)) + b
+          def tag(t, name, payload):
+              return bytes([t]) + utf(name) + payload
+          def list_tag(name, element, *values):
+              return tag(9, name, bytes([element]) + struct.pack(">i", len(values)) + b"".join(values))
+          palette = tag(8, "Name", utf("minecraft:air")) + b"\x00"
+          root = tag(3, "DataVersion", struct.pack(">i", 3955))
+          root += list_tag("size", 3, *(struct.pack(">i", n) for n in (8, 6, 8)))
+          root += list_tag("palette", 10, palette) + list_tag("blocks", 10) + list_tag("entities", 10)
+          with gzip.open(sys.argv[1], "wb") as stream:
+              stream.write(tag(10, "", root + b"\x00"))
+          PY
+          mkdir -p crop-evidence
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request
+          with urllib.request.urlopen("https://api.modrinth.com/v2/version/qVbDBvTB", timeout=30) as f:
+              version = json.load(f)
+          assert version["version_number"] == "6.0.3" and "neoforge" in version["loaders"] and "1.21.1" in version["game_versions"]
+          jar = next(x for x in version["files"] if x["primary"])
+          url = urllib.parse.urlparse(jar["url"])
+          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
+          with urllib.request.urlopen(jar["url"], timeout=45) as f:
+              content = f.read(12_000_001)
+          assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
+          pathlib.Path("published-6.0.3.jar").write_bytes(content)
+          PY
+          echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  candidate-fixture/lightestlamp-6.0.4.jar' | sha256sum -c
+          failed=0
+          cp published-6.0.3.jar "$harness/run/mods/lightestlamp.jar"
+          CROP_EXPECTATION=published bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee crop-evidence/published.log || failed=1
+          if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/published-world"; fi
+          cp candidate-fixture/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
+          CROP_EXPECTATION=known_bad bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee crop-evidence/candidate.log || failed=1
+          grep -F 'JUNGLE_CROP_PARITY: age=1' crop-evidence/published.log
+          grep -F 'JUNGLE_CROP_PARITY: age=0' crop-evidence/candidate.log
+          exit "$failed"
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jungle-crop-parity-evidence
+          path: crop-evidence
+          retention-days: 7
+          if-no-files-found: warn
