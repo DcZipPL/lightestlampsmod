@@ -1,0 +1,152 @@
+name: Dedicated client policy fixture
+on:
+  push:
+    branches:
+      - maintenance/jei-client-test
+    paths:
+      - .github/workflows/dedicated-client-policy.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {mod: candidate, policy: passive_only, expected: 0}
+          - {mod: candidate, policy: both, expected: 1}
+          - {mod: published, policy: passive_only, expected: 0}
+    env:
+      MOD: ${{ matrix.mod }}
+      POLICY: ${{ matrix.policy }}
+      EXPECTED: ${{ matrix.expected }}
+    steps:
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: matrix.mod == 'candidate'
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48328563909
+          artifact-ids: 16296883518
+          merge-multiple: true
+          path: ${{ runner.temp }}/policy-fixture/candidate
+      - name: Install pinned local server and graphical client tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+          mkdir -p "$RUNNER_TEMP/policy-fixture/"{server,evidence}
+          cd "$RUNNER_TEMP/policy-fixture"
+          if [[ "$MOD" == candidate ]]; then
+            cp candidate/lightestlamp-6.0.4.jar lightest.jar
+            echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  lightest.jar' | sha256sum -c
+          else
+            python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request
+          with urllib.request.urlopen("https://api.modrinth.com/v2/version/qVbDBvTB", timeout=30) as f:
+              version = json.load(f)
+          assert version["version_number"] == "6.0.3" and "neoforge" in version["loaders"] and "1.21.1" in version["game_versions"]
+          jar = next(x for x in version["files"] if x["primary"])
+          url = urllib.parse.urlparse(jar["url"])
+          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
+          with urllib.request.urlopen(jar["url"], timeout=45) as f:
+              content = f.read(12_000_001)
+          assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
+          pathlib.Path("lightest.jar").write_bytes(content)
+          PY
+          fi
+          curl -fsSL --retry 3 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
+          echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
+          (
+            cd server
+            curl -fsSL --retry 3 'https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-installer.jar' -o installer.jar
+            echo '6e9da1f350ab34b303ebdec2d446389bd176632d84b61f7ba52eb5a80086c8ff  installer.jar' | sha256sum -c
+            java -jar installer.jar --installServer > ../evidence/install.log 2>&1
+            mkdir -p mods world/serverconfig
+            cp ../lightest.jar mods/lightest.jar
+            printf 'eula=true\n' > eula.txt
+            printf 'server-ip=127.0.0.1\nserver-port=25579\nonline-mode=false\nlevel-name=world\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\ngamemode=creative\n' > server.properties
+            printf '[tweaks]\nenergy_mode = "%s"\n' "$POLICY" > world/serverconfig/lightestlamp-server.toml
+          )
+          printf 'guiScale:3\n' > fixture-options.txt
+          cat > fixture.json <<'JSON'
+          {
+            "name":"lightest-policy",
+            "targets":[{"minecraft":"1.21.1","loader":"neoforge","loaderVersion":"21.1.268"}],
+            "mods":[{"path":"lightest.jar","match":"always"}],
+            "files":[{"from":"fixture-options.txt","to":"options.txt"}],
+            "game":{"args":["--quickPlayMultiplayer","127.0.0.1:25579"]},
+            "jvm":{"memoryMb":2560},
+            "display":{"mode":"window","width":1200,"height":800,"softwareGl":"on","maxFps":30},
+            "account":{"type":"offline","username":"LightestTest"},
+            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":90},
+            "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
+          }
+          JSON
+          cat > policy.sh <<'SH'
+          set -euo pipefail
+          mkfifo console
+          exec 3<> console
+          (cd server; exec java -Xms512m -Xmx2200m @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui) <&3 3>&- > evidence/server.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            if kill -0 "$server_pid" 2>/dev/null; then printf 'stop\n' >&3; wait "$server_pid" || true; fi
+          }
+          trap cleanup EXIT
+          send() { printf '%s\n' "$1" >&3; }
+          timeout 160 bash -c 'until grep -Eq "Done \([0-9.]+s\)!" evidence/server.log; do kill -0 "$1" || exit 1; sleep 2; done' waiter "$server_pid"
+          grep -F "energy_mode = \"$POLICY\"" server/world/serverconfig/lightestlamp-server.toml > evidence/server-policy.txt
+          send 'forceload add 0 0'
+          send 'gamerule doMobSpawning false'
+          sleep 3
+          send 'fill -2 199 -2 2 199 5 minecraft:stone'
+          send 'setblock 0 201 0 lightestlamp:gas_centrifuge{OperatingMode:0}'
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data: 0' evidence/server.log
+          java -jar verity-cli.jar --home test-home run --display window --logs fixture.json 3>&- > evidence/client.log 2>&1 &
+          client_pid=$!
+          if ! timeout 420 bash -c 'until grep -Fq "LightestTest joined the game" evidence/server.log && xdotool search --onlyvisible --name Minecraft > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' waiter "$client_pid"; then
+            import -window root evidence/join-failed.png || true
+            exit 1
+          fi
+          sleep 5
+          send 'tp LightestTest 0.5 200 3.5 180 0'
+          sleep 3
+          xdotool windowfocus --sync "$(head -n1 evidence/windows.txt)"
+          import -window root evidence/aim.png
+          xdotool click 3
+          sleep 3
+          import -window root evidence/machine.png
+          xdotool mousemove 469 246
+          sleep 2
+          import -window root evidence/power-hover.png
+          xdotool click 1
+          sleep 3
+          import -window root evidence/after-click.png
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
+          grep -Eq "has the following block data: $EXPECTED$" <(tail -n1 evidence/modes.txt)
+          wait "$client_pid"
+          SH
+      - name: Join dedicated server and sample the centrifuge mode control
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/policy-fixture"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash policy.sh
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: policy-${{ matrix.mod }}-${{ matrix.policy }}
+          path: ${{ runner.temp }}/policy-fixture/evidence
+          retention-days: 7
+          if-no-files-found: warn
