@@ -102,9 +102,9 @@ public class JungleLanternBlock extends Block implements SimpleWaterloggedBlock
         if (cbs.getBlock() instanceof CropBlock){
             int i = ((CropBlock) cbs.getBlock()).getAge(cbs);
             if (i < ((CropBlock) cbs.getBlock()).getMaxAge()) {
-                if (net.neoforged.neoforge.common.CommonHooks.canCropGrow(pLevel, pPos, pState, true)) {
-                    pLevel.setBlock(pPos, ((CropBlock) cbs.getBlock()).getStateForAge(i + 1), 2);
-                    net.neoforged.neoforge.common.CommonHooks.fireCropGrowPost(pLevel, pPos, pState);
+                if (net.neoforged.neoforge.common.CommonHooks.canCropGrow(pLevel, rp, cbs, true)) {
+                    pLevel.setBlock(rp, ((CropBlock) cbs.getBlock()).getStateForAge(i + 1), 2);
+                    net.neoforged.neoforge.common.CommonHooks.fireCropGrowPost(pLevel, rp, cbs);
                 }
             }
         }
