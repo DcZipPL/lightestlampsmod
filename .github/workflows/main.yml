@@ -106,11 +106,7 @@ jobs:
           import net.neoforged.neoforge.gametest.GameTestHolder;
           import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-          @Mod("lightestlamp_smoke")
-          @GameTestHolder("lightestlamp_smoke")
-          @PrefixGameTestTemplate(false)
           public final class LampCropParityTest {
-              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 200)
               public static void jungleLanternTick(GameTestHelper helper) {
                   var level = helper.getLevel();
                   var lantern = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("lightestlamp:jungle_lantern"));
@@ -171,6 +167,10 @@ jobs:
           public final class LampSmokeTest {
               @GameTest(template = "lamp_smoke_empty", timeoutTicks = 650)
               public static void omegaOcclusionAndCleanup(GameTestHelper helper) {
+                  if ("crop".equals(System.getenv("LAMP_MIGRATION_STAGE"))) {
+                      LampCropParityTest.jungleLanternTick(helper);
+                      return;
+                  }
                   if ("centrifuge".equals(System.getenv("LAMP_MIGRATION_STAGE"))) {
                       checkCentrifuge(helper);
                       return;
@@ -478,5 +478,9 @@ jobs:
           echo "::group::Powered Gas Centrifuge in the packaged candidate"
           rm -rf "$harness/run/world"
           LAMP_MIGRATION_STAGE=centrifuge bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
+          echo "::endgroup::"
+          echo "::group::Jungle Lantern growth in a fresh packaged candidate world"
+          rm -rf "$harness/run/world"
+          LAMP_MIGRATION_STAGE=crop bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$build_target" runGameTestServer
           echo "::endgroup::"
           exit "$centrifuge_failed"
