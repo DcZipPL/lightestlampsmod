@@ -1,0 +1,195 @@
+name: Adjacent chunk lamp parity
+on:
+  push:
+    branches:
+      - maintenance/jei-client-test
+    paths:
+      - .github/workflows/adjacent-chunk-parity.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  crop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: fa831a11277c67684f3beb574745f7aed5214063
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48328563909
+          artifact-ids: 16296883518
+          merge-multiple: true
+          path: candidate-fixture
+      - name: Compare published, prior and repaired lamp scheduling
+        shell: bash
+        run: |
+          set -euo pipefail
+          harness="$(mktemp -d)"
+          cp settings.gradle "$harness/settings.gradle"
+          cat >"$harness/build.gradle" <<'GRADLE'
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.143'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+          dependencies {
+              compileOnly files('run/mods/lightestlamp.jar')
+          }
+          neoForge {
+              version = providers.gradleProperty('smokeNeo').get()
+              runs {
+                  gameTestServer {
+                      type = 'gameTestServer'
+                      systemProperty 'neoforge.enabledGameTestNamespaces', 'lightestlamp_smoke'
+                  }
+              }
+              mods {
+                  lightestlamp_smoke {
+                      sourceSet sourceSets.main
+                  }
+              }
+          }
+          GRADLE
+          java_dir="$harness/src/main/java/dev/prefex/lightestlamp/gametest"
+          nbt_dir="$harness/src/main/resources/data/lightestlamp_smoke/structure"
+          meta_dir="$harness/src/main/resources/META-INF"
+          mkdir -p "$java_dir" "$nbt_dir" "$meta_dir" "$harness/run/mods"
+          cat >"$meta_dir/neoforge.mods.toml" <<'TOML'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+          [[mods]]
+          modId="lightestlamp_smoke"
+          version="1.0"
+          displayName="Lightest Lamps CI fixture"
+          [[dependencies.lightestlamp_smoke]]
+          modId="lightestlamp"
+          type="required"
+          versionRange="[6,)"
+          ordering="AFTER"
+          side="BOTH"
+          TOML
+          cat >"$java_dir/LampChunkParityTest.java" <<'JAVA'
+          package dev.prefex.lightestlamp.gametest;
+
+          import java.util.Comparator;
+          import dev.prefex.lightestlamp.init.ModBlocks;
+          import net.minecraft.core.BlockPos;
+          import net.minecraft.gametest.framework.GameTest;
+          import net.minecraft.gametest.framework.GameTestHelper;
+          import net.minecraft.server.level.TicketType;
+          import net.minecraft.world.level.ChunkPos;
+          import net.neoforged.fml.common.Mod;
+          import net.neoforged.neoforge.gametest.GameTestHolder;
+          import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+          @Mod("lightestlamp_smoke")
+          @GameTestHolder("lightestlamp_smoke")
+          @PrefixGameTestTemplate(false)
+          public final class LampChunkParityTest {
+              private static final TicketType<ChunkPos> FIXTURE = TicketType.create("lightest_chunk_fixture",
+                      Comparator.comparingLong(chunk -> chunk.toLong()));
+
+              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 400)
+              public static void lampReplansForNewNeighbor(GameTestHelper helper) {
+                  var level = helper.getLevel();
+                  var chunks = level.getChunkSource();
+                  var owner = new ChunkPos(500, 500);
+                  var neighbor = new ChunkPos(501, 500);
+                  var lamp = new BlockPos(owner.getMaxBlockX(), 200, owner.getMinBlockZ() + 8);
+                  var west = lamp.west(3);
+                  var east = lamp.east(3);
+                  chunks.addRegionTicket(FIXTURE, owner, 0, owner);
+                  level.getChunk(owner.x, owner.z);
+                  helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
+                          "The fixture requires an initially unloaded neighbor");
+                  level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState());
+                  helper.runAfterDelay(100, () -> {
+                      helper.assertTrue(level.getBlockState(west).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
+                              "Owner started no lighting work before neighbor load");
+                      helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
+                              "Neighbor loaded before the explicit load");
+                      chunks.addRegionTicket(FIXTURE, neighbor, 0, neighbor);
+                      level.getChunk(neighbor.x, neighbor.z);
+                      helper.assertTrue(level.getBlockState(east).isAir(), "Fresh neighboring chunk was not empty at probe");
+                      helper.runAfterDelay(140, () -> {
+                          helper.assertTrue(chunks.getChunkNow(owner.x, owner.z) != null
+                                          && chunks.getChunkNow(neighbor.x, neighbor.z) != null,
+                                  "A probe chunk was not resident at verification");
+                          helper.assertTrue(level.getBlockState(lamp).is(ModBlocks.LUMINANT_OMEGA_LAMP.get()),
+                                  "Lamp changed during the fixture");
+                          var actual = level.getBlockState(east);
+                          boolean source = actual.is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get());
+                          System.out.println("LAMP_CHUNK_PARITY: source=" + source + " state=" + actual);
+                          chunks.removeRegionTicket(FIXTURE, neighbor, 0, neighbor);
+                          chunks.removeRegionTicket(FIXTURE, owner, 0, owner);
+                          helper.assertTrue(source != "known_bad".equals(System.getenv("CHUNK_EXPECTATION")),
+                                  "Unexpected source parity after the neighboring chunk became loaded");
+                          helper.succeed();
+                      });
+                  });
+              }
+          }
+          JAVA
+          python3 - "$nbt_dir/lamp_smoke_empty.nbt" <<'PY'
+          import gzip, struct, sys
+          def utf(s):
+              b = s.encode("utf-8")
+              return struct.pack(">H", len(b)) + b
+          def tag(t, name, payload):
+              return bytes([t]) + utf(name) + payload
+          def list_tag(name, element, *values):
+              return tag(9, name, bytes([element]) + struct.pack(">i", len(values)) + b"".join(values))
+          palette = tag(8, "Name", utf("minecraft:air")) + b"\x00"
+          root = tag(3, "DataVersion", struct.pack(">i", 3955))
+          root += list_tag("size", 3, *(struct.pack(">i", n) for n in (8, 6, 8)))
+          root += list_tag("palette", 10, palette) + list_tag("blocks", 10) + list_tag("entities", 10)
+          with gzip.open(sys.argv[1], "wb") as stream:
+              stream.write(tag(10, "", root + b"\x00"))
+          PY
+          mkdir -p chunk-evidence
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request
+          with urllib.request.urlopen("https://api.modrinth.com/v2/version/qVbDBvTB", timeout=30) as f:
+              version = json.load(f)
+          assert version["version_number"] == "6.0.3" and "neoforge" in version["loaders"] and "1.21.1" in version["game_versions"]
+          jar = next(x for x in version["files"] if x["primary"])
+          url = urllib.parse.urlparse(jar["url"])
+          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
+          with urllib.request.urlopen(jar["url"], timeout=45) as f:
+              content = f.read(12_000_001)
+          assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
+          pathlib.Path("published-6.0.3.jar").write_bytes(content)
+          PY
+          echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  candidate-fixture/lightestlamp-6.0.4.jar' | sha256sum -c
+          failed=0
+          cp published-6.0.3.jar "$harness/run/mods/lightestlamp.jar"
+          CHUNK_EXPECTATION=published bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/published.log || failed=1
+          if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/published-world"; fi
+          cp candidate-fixture/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
+          CHUNK_EXPECTATION=known_bad bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/candidate.log || failed=1
+          if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/prior-world"; fi
+          bash ./gradlew --no-daemon build
+          cp build/libs/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
+          CHUNK_EXPECTATION=repaired bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/repaired.log || failed=1
+          grep -F 'LAMP_CHUNK_PARITY: source=true' chunk-evidence/published.log
+          grep -F 'LAMP_CHUNK_PARITY: source=false' chunk-evidence/candidate.log
+          grep -F 'LAMP_CHUNK_PARITY: source=true' chunk-evidence/repaired.log
+          exit "$failed"
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: adjacent-chunk-parity-evidence
+          path: chunk-evidence
+          retention-days: 7
+          if-no-files-found: warn
