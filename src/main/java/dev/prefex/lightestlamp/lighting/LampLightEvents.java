@@ -1,5 +1,6 @@
 package dev.prefex.lightestlamp.lighting;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -9,7 +10,13 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
 public final class LampLightEvents {
+    private static final Map<MinecraftServer, Integer> NEXT_LEVEL_START = new WeakHashMap<>();
     private LampLightEvents() {}
 
     public static void init() {
@@ -27,8 +34,17 @@ public final class LampLightEvents {
 
     private static void serverTick(ServerTickEvent.Post event) {
         LampLightManager.Budget budget = LampLightManager.Budget.configured();
-        for (ServerLevel level : event.getServer().getAllLevels()) {
-            budget = LampLightManager.tick(level, budget);
+        MinecraftServer server = event.getServer();
+        List<ServerLevel> levels = new ArrayList<>();
+        server.getAllLevels().forEach(levels::add);
+        int count = levels.size();
+        if (count == 0) {
+            return;
+        }
+        int start = Math.floorMod(NEXT_LEVEL_START.getOrDefault(server, 0), count);
+        NEXT_LEVEL_START.put(server, (start + 1) % count);
+        for (int i = 0; i < count; i++) {
+            budget = LampLightManager.tick(levels.get((start + i) % count), budget);
             if (budget.traversals() <= 0 && budget.mutations() <= 0) {
                 break;
             }
