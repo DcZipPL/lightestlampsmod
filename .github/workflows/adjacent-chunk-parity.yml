@@ -34,6 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           harness="$(mktemp -d)"
+          # Route only the rate-limited Gson group to Maven Central's alternate hostname.
+          sed -i '/gradlePluginPortal()/i\        maven { url = uri("https://repo1.maven.org/maven2"); content { includeGroup("com.google.code.gson") } }' settings.gradle
           cp settings.gradle "$harness/settings.gradle"
           cat >"$harness/build.gradle" <<'GRADLE'
           plugins {
