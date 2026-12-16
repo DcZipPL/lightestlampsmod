@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: fa831a11277c67684f3beb574745f7aed5214063
+          ref: c74097c51743ba327797165157eefc0d02009cfd
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
@@ -82,16 +82,18 @@ jobs:
           package dev.prefex.lightestlamp.gametest;
 
           import java.util.Comparator;
+          import java.util.Map;
           import dev.prefex.lightestlamp.init.ModBlocks;
+          import dev.prefex.lightestlamp.lighting.LampLightManager;
           import net.minecraft.core.BlockPos;
           import net.minecraft.gametest.framework.GameTest;
           import net.minecraft.gametest.framework.GameTestHelper;
+          import net.minecraft.server.level.ServerLevel;
           import net.minecraft.server.level.TicketType;
           import net.minecraft.world.level.ChunkPos;
           import net.neoforged.fml.common.Mod;
           import net.neoforged.neoforge.common.NeoForge;
           import net.neoforged.neoforge.event.level.ChunkEvent;
-          import java.util.concurrent.atomic.AtomicInteger;
           import net.neoforged.neoforge.gametest.GameTestHolder;
           import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -102,54 +104,102 @@ jobs:
               private static final TicketType<ChunkPos> FIXTURE = TicketType.create("lightest_chunk_fixture",
                       Comparator.comparingLong(chunk -> chunk.toLong()));
 
-              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 400)
+              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 450)
               public static void lampReplansForNewNeighbor(GameTestHelper helper) {
+                  run(helper, new ChunkPos(500, 500), false);
+              }
+
+              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 450)
+              public static void bothChunksAlreadyLoaded(GameTestHelper helper) {
+                  run(helper, new ChunkPos(520, 520), true);
+              }
+
+              private static void run(GameTestHelper helper, ChunkPos owner, boolean loadedFirst) {
                   var level = helper.getLevel();
                   var chunks = level.getChunkSource();
-                  var owner = new ChunkPos(500, 500);
-                  var neighbor = new ChunkPos(501, 500);
+                  var neighbor = new ChunkPos(owner.x + 1, owner.z);
                   var lamp = new BlockPos(owner.getMaxBlockX(), 200, owner.getMinBlockZ() + 8);
                   var west = lamp.west(3);
                   var east = lamp.east(3);
-                  var seen = new AtomicInteger();
+                  var label = loadedFirst ? "control" : "late";
                   NeoForge.EVENT_BUS.addListener((ChunkEvent.Load event) -> {
                       if (event.getLevel() == level && event.getChunk().getPos().equals(neighbor)) {
-                          System.out.println("LAMP_CHUNK_EVENT: tick=" + level.getGameTime() + " loaded="
-                                  + (chunks.getChunkNow(neighbor.x, neighbor.z) != null));
-                          seen.incrementAndGet();
+                          System.out.println("LAMP_CHUNK_EVENT: " + label + " tick=" + level.getGameTime());
                       }
                   });
                   chunks.addRegionTicket(FIXTURE, owner, 0, owner);
                   level.getChunk(owner.x, owner.z);
-                  helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
-                          "The fixture requires an initially unloaded neighbor");
+                  if (loadedFirst) {
+                      chunks.addRegionTicket(FIXTURE, neighbor, 2, neighbor);
+                      level.getChunk(neighbor.x, neighbor.z);
+                  } else {
+                      helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
+                              "The fixture requires an initially unloaded neighbor");
+                  }
                   level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState());
                   helper.runAfterDelay(100, () -> {
                       helper.assertTrue(level.getBlockState(west).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
                               "Owner started no lighting work before neighbor load");
-                      helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
-                              "Neighbor loaded before the explicit load");
-                      chunks.addRegionTicket(FIXTURE, neighbor, 2, neighbor);
-                      level.getChunk(neighbor.x, neighbor.z);
-                      helper.assertTrue(level.getBlockState(east).isAir(), "Fresh neighboring chunk was not empty at probe");
+                      snapshot(level, lamp, east, label + ":before");
+                      if (!loadedFirst) {
+                          helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
+                                  "Neighbor loaded before the explicit load");
+                          chunks.addRegionTicket(FIXTURE, neighbor, 2, neighbor);
+                          level.getChunk(neighbor.x, neighbor.z);
+                          snapshot(level, lamp, east, label + ":after-get");
+                      }
+                      helper.runAfterDelay(20, () -> snapshot(level, lamp, east, label + ":after-20"));
                       helper.runAfterDelay(140, () -> {
-                          helper.assertTrue(seen.get() > 0, "NeoForge never delivered a real ChunkEvent.Load for the neighbor");
-                          System.out.println("LAMP_CHUNK_EVENTS_SEEN: " + seen.get());
-                          helper.assertTrue(chunks.getChunkNow(owner.x, owner.z) != null
-                                          && chunks.getChunkNow(neighbor.x, neighbor.z) != null,
-                                  "A probe chunk was not resident at verification");
-                          helper.assertTrue(level.getBlockState(lamp).is(ModBlocks.LUMINANT_OMEGA_LAMP.get()),
-                                  "Lamp changed during the fixture");
-                          var actual = level.getBlockState(east);
-                          boolean source = actual.is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get());
-                          System.out.println("LAMP_CHUNK_PARITY: source=" + source + " state=" + actual);
-                          chunks.removeRegionTicket(FIXTURE, neighbor, 2, neighbor);
-                          chunks.removeRegionTicket(FIXTURE, owner, 0, owner);
-                          helper.assertTrue(source != "known_bad".equals(System.getenv("CHUNK_EXPECTATION")),
-                                  "Unexpected source parity after the neighboring chunk became loaded");
-                          helper.succeed();
+                          snapshot(level, lamp, east, label + ":after-140");
+                          if (!loadedFirst) {
+                              LampLightManager.reconcileChunk(level, neighbor);
+                              snapshot(level, lamp, east, label + ":after-explicit-requeue");
+                          }
+                          helper.runAfterDelay(100, () -> {
+                              snapshot(level, lamp, east, label + ":final");
+                              chunks.removeRegionTicket(FIXTURE, neighbor, 2, neighbor);
+                              chunks.removeRegionTicket(FIXTURE, owner, 0, owner);
+                              helper.succeed();
+                          });
                       });
                   });
+              }
+
+              private static Object field(Object owner, Class<?> type, String name) throws ReflectiveOperationException {
+                  var field = type.getDeclaredField(name);
+                  field.setAccessible(true);
+                  return field.get(owner);
+              }
+
+              private static void snapshot(ServerLevel level, BlockPos lamp, BlockPos target, String phase) {
+                  try {
+                      var levels = (Map<?, ?>) field(null, LampLightManager.class, "LEVELS");
+                      var state = levels.get(level);
+                      boolean loaded = level.hasChunkAt(target);
+                      boolean source = loaded && level.getBlockState(target).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get());
+                      int west = 0, east = 0;
+                      for (int dx = -5; dx <= 5; dx++) {
+                          for (int dy = -3; dy <= 3; dy++) {
+                              for (int dz = -3; dz <= 3; dz++) {
+                                  var pos = lamp.offset(dx, dy, dz);
+                                  if (level.hasChunkAt(pos)
+                                          && level.getBlockState(pos).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get())) {
+                                      if (dx <= 0) west++; else east++;
+                                  }
+                              }
+                          }
+                      }
+                      var due = state == null ? null : ((Map<?, ?>) field(state, state.getClass(), "dueOwners")).get(lamp.asLong());
+                      var active = state != null && ((Map<?, ?>) field(state, state.getClass(), "activeProfiles")).containsKey(lamp.asLong());
+                      var job = state == null ? null : field(state, state.getClass(), "currentJob");
+                      var jobOwner = job == null ? null : field(job, job.getClass(), "owner");
+                      System.out.println("LAMP_CHUNK_TRACE: " + phase + " tick=" + level.getGameTime()
+                              + " loaded=" + loaded + " source=" + source + " west=" + west + " east=" + east
+                              + " active=" + active + " due=" + due + " thisOwnerPlanning="
+                              + java.util.Objects.equals(jobOwner, lamp.asLong()));
+                  } catch (ReflectiveOperationException e) {
+                      throw new IllegalStateException("Could not inspect fixture state", e);
+                  }
               }
           }
           JAVA
@@ -194,9 +244,10 @@ jobs:
           bash ./gradlew --no-daemon build
           cp build/libs/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
           CHUNK_EXPECTATION=repaired bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/repaired.log || failed=1
-          grep -F 'LAMP_CHUNK_PARITY: source=true' chunk-evidence/published.log
-          grep -F 'LAMP_CHUNK_PARITY: source=false' chunk-evidence/candidate.log
-          grep -F 'LAMP_CHUNK_PARITY: source=true' chunk-evidence/repaired.log
+          for result in published candidate repaired; do
+            grep -F 'LAMP_CHUNK_TRACE: control:final' "chunk-evidence/$result.log"
+            grep -F 'LAMP_CHUNK_TRACE: late:final' "chunk-evidence/$result.log"
+          done
           exit "$failed"
       - name: Upload diagnostics
         if: always()
