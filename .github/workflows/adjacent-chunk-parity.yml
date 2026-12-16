@@ -1,4 +1,4 @@
-name: Adjacent chunk lamp parity
+name: Dedicated server lamp boundary control
 on:
   push:
     branches:
@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  crop:
+  boundary:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -25,11 +25,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 48328563909
-          artifact-ids: 16296883518
+          run-id: 49552150179
+          artifact-ids: 16885387404
           merge-multiple: true
           path: candidate-fixture
-      - name: Compare published, prior and repaired lamp scheduling
+      - name: Compare published and exact candidate in preloaded flat chunks
         shell: bash
         run: |
           set -euo pipefail
@@ -49,9 +49,9 @@ jobs:
           neoForge {
               version = providers.gradleProperty('smokeNeo').get()
               runs {
-                  gameTestServer {
-                      type = 'gameTestServer'
-                      systemProperty 'neoforge.enabledGameTestNamespaces', 'lightestlamp_smoke'
+                  server {
+                      type = 'server'
+                      programArgument '--nogui'
                   }
               }
               mods {
@@ -62,9 +62,8 @@ jobs:
           }
           GRADLE
           java_dir="$harness/src/main/java/dev/prefex/lightestlamp/gametest"
-          nbt_dir="$harness/src/main/resources/data/lightestlamp_smoke/structure"
           meta_dir="$harness/src/main/resources/META-INF"
-          mkdir -p "$java_dir" "$nbt_dir" "$meta_dir" "$harness/run/mods"
+          mkdir -p "$java_dir" "$meta_dir" "$harness/run/mods"
           cat >"$meta_dir/neoforge.mods.toml" <<'TOML'
           modLoader="javafml"
           loaderVersion="[4,)"
@@ -83,88 +82,66 @@ jobs:
           cat >"$java_dir/LampChunkParityTest.java" <<'JAVA'
           package dev.prefex.lightestlamp.gametest;
 
-          import java.util.Comparator;
           import java.util.Map;
+          import java.util.Set;
           import dev.prefex.lightestlamp.init.ModBlocks;
           import dev.prefex.lightestlamp.lighting.LampLightManager;
           import net.minecraft.core.BlockPos;
-          import net.minecraft.gametest.framework.GameTest;
-          import net.minecraft.gametest.framework.GameTestHelper;
           import net.minecraft.server.level.ServerLevel;
-          import net.minecraft.server.level.TicketType;
-          import net.minecraft.world.level.ChunkPos;
+          import net.minecraft.world.level.block.state.BlockState;
           import net.neoforged.fml.common.Mod;
           import net.neoforged.neoforge.common.NeoForge;
-          import net.neoforged.neoforge.event.level.ChunkEvent;
-          import net.neoforged.neoforge.gametest.GameTestHolder;
-          import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+          import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
           @Mod("lightestlamp_smoke")
-          @GameTestHolder("lightestlamp_smoke")
-          @PrefixGameTestTemplate(false)
           public final class LampChunkParityTest {
-              private static final TicketType<ChunkPos> FIXTURE = TicketType.create("lightest_chunk_fixture",
-                      Comparator.comparingLong(chunk -> chunk.toLong()));
+              private static final BlockPos EDGE = new BlockPos(8015, 200, 8008);
+              private static final BlockPos MID = new BlockPos(8328, 200, 8328);
+              private static final int[][] FORCED = {{500,500}, {501,500}, {520,520}};
+              private int tick, ready, placed;
 
-              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 450)
-              public static void lampReplansForNewNeighbor(GameTestHelper helper) {
-                  run(helper, new ChunkPos(500, 500), false);
+              public LampChunkParityTest() {
+                  NeoForge.EVENT_BUS.addListener(this::tick);
               }
 
-              @GameTest(template = "lamp_smoke_empty", timeoutTicks = 450)
-              public static void bothChunksAlreadyLoaded(GameTestHelper helper) {
-                  run(helper, new ChunkPos(520, 520), true);
-              }
-
-              private static void run(GameTestHelper helper, ChunkPos owner, boolean loadedFirst) {
-                  var level = helper.getLevel();
-                  var chunks = level.getChunkSource();
-                  var neighbor = new ChunkPos(owner.x + 1, owner.z);
-                  var lamp = new BlockPos(owner.getMaxBlockX(), 200, owner.getMinBlockZ() + 8);
-                  var west = lamp.west(3);
-                  var east = lamp.east(3);
-                  var label = loadedFirst ? "control" : "late";
-                  NeoForge.EVENT_BUS.addListener((ChunkEvent.Load event) -> {
-                      if (event.getLevel() == level && event.getChunk().getPos().equals(neighbor)) {
-                          System.out.println("LAMP_CHUNK_EVENT: " + label + " tick=" + level.getGameTime());
-                      }
-                  });
-                  chunks.addRegionTicket(FIXTURE, owner, 0, owner);
-                  level.getChunk(owner.x, owner.z);
-                  if (loadedFirst) {
-                      chunks.addRegionTicket(FIXTURE, neighbor, 2, neighbor);
-                      level.getChunk(neighbor.x, neighbor.z);
-                  } else {
-                      helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
-                              "The fixture requires an initially unloaded neighbor");
+              private void tick(ServerTickEvent.Post event) {
+                  ServerLevel level = event.getServer().overworld();
+                  if (++tick == 1) {
+                      for (int[] pos : FORCED) level.setChunkForced(pos[0], pos[1], true);
                   }
-                  level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState());
-                  helper.runAfterDelay(100, () -> {
-                      helper.assertTrue(level.getBlockState(west).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
-                              "Owner started no lighting work before neighbor load");
-                      snapshot(level, lamp, east, label + ":before");
-                      if (!loadedFirst) {
-                          helper.assertTrue(chunks.getChunkNow(neighbor.x, neighbor.z) == null,
-                                  "Neighbor loaded before the explicit load");
-                          chunks.addRegionTicket(FIXTURE, neighbor, 2, neighbor);
-                          level.getChunk(neighbor.x, neighbor.z);
-                          snapshot(level, lamp, east, label + ":after-get");
-                      }
-                      helper.runAfterDelay(20, () -> snapshot(level, lamp, east, label + ":after-20"));
-                      helper.runAfterDelay(140, () -> {
-                          snapshot(level, lamp, east, label + ":after-140");
-                          if (!loadedFirst) {
-                              LampLightManager.reconcileChunk(level, neighbor);
-                              snapshot(level, lamp, east, label + ":after-explicit-requeue");
+                  boolean full = true;
+                  for (int[] pos : FORCED) full &= level.getChunkSource().getChunkNow(pos[0], pos[1]) != null;
+                  if (placed == 0) {
+                      ready = full ? ready + 1 : 0;
+                      if (ready == 20) {
+                          for (BlockPos lamp : new BlockPos[]{EDGE, MID}) {
+                              for (int dx = -5; dx <= 5; dx++) for (int dy = -3; dy <= 3; dy++) {
+                                  for (int dz = -3; dz <= 3; dz++) {
+                                      BlockPos p = lamp.offset(dx, dy, dz);
+                                      if (!level.hasChunkAt(p) || !level.getBlockState(p).isAir()) {
+                                          throw new IllegalStateException("Control not preloaded open air: " + p);
+                                      }
+                                  }
+                              }
+                              if (!level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState())) {
+                                  throw new IllegalStateException("Lamp placement failed: " + lamp);
+                              }
                           }
-                          helper.runAfterDelay(100, () -> {
-                              snapshot(level, lamp, east, label + ":final");
-                              chunks.removeRegionTicket(FIXTURE, neighbor, 2, neighbor);
-                              chunks.removeRegionTicket(FIXTURE, owner, 0, owner);
-                              helper.succeed();
-                          });
-                      });
-                  });
+                          placed = tick;
+                      } else if (tick >= 300) {
+                          throw new IllegalStateException("Forced chunks did not become ready");
+                      }
+                      return;
+                  }
+                  int elapsed = tick - placed;
+                  if (elapsed == 1 || elapsed == 20 || elapsed == 100 || elapsed == 180) {
+                      boolean edge = snapshot(level, EDGE, "edge", elapsed);
+                      boolean mid = snapshot(level, MID, "mid", elapsed);
+                      if (elapsed == 180) {
+                          System.out.println("LAMP_BOUNDARY_RESULT: positive=" + (edge && mid));
+                          event.getServer().halt(false);
+                      }
+                  }
               }
 
               private static Object field(Object owner, Class<?> type, String name) throws ReflectiveOperationException {
@@ -173,54 +150,44 @@ jobs:
                   return field.get(owner);
               }
 
-              private static void snapshot(ServerLevel level, BlockPos lamp, BlockPos target, String phase) {
+              private static boolean managed(BlockState state) {
+                  return state.is(ModBlocks.LIGHT_AIR.get()) || state.is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get());
+              }
+
+              private static boolean snapshot(ServerLevel level, BlockPos lamp, String label, int elapsed) {
                   try {
                       var levels = (Map<?, ?>) field(null, LampLightManager.class, "LEVELS");
                       var state = levels.get(level);
-                      boolean loaded = level.hasChunkAt(target);
-                      boolean source = loaded && level.getBlockState(target).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get());
-                      int west = 0, east = 0;
-                      for (int dx = -5; dx <= 5; dx++) {
-                          for (int dy = -3; dy <= 3; dy++) {
-                              for (int dz = -3; dz <= 3; dz++) {
-                                  var pos = lamp.offset(dx, dy, dz);
-                                  if (level.hasChunkAt(pos)
-                                          && level.getBlockState(pos).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get())) {
-                                      if (dx <= 0) west++; else east++;
-                                  }
+                      if (state == null) throw new IllegalStateException("Lamp has no manager state");
+                      var data = field(state, state.getClass(), "data");
+                      var read = data.getClass().getDeclaredMethod("sources", long.class);
+                      read.setAccessible(true);
+                      var targets = (Set<?>) read.invoke(data, lamp.asLong());
+                      int west = 0, east = 0, plannedWest = 0, plannedEast = 0;
+                      for (int dx = -5; dx <= 5; dx++) for (int dy = -3; dy <= 3; dy++) {
+                          for (int dz = -3; dz <= 3; dz++) {
+                              var p = lamp.offset(dx, dy, dz);
+                              if (targets.contains(p.asLong())) {
+                                  if (dx <= 0) plannedWest++; else plannedEast++;
+                              }
+                              if (level.hasChunkAt(p) && managed(level.getBlockState(p))) {
+                                  if (dx <= 0) west++; else east++;
                               }
                           }
                       }
-                      var due = state == null ? null : ((Map<?, ?>) field(state, state.getClass(), "dueOwners")).get(lamp.asLong());
-                      var active = state != null && ((Map<?, ?>) field(state, state.getClass(), "activeProfiles")).containsKey(lamp.asLong());
-                      var job = state == null ? null : field(state, state.getClass(), "currentJob");
-                      var jobOwner = job == null ? null : field(job, job.getClass(), "owner");
-                      System.out.println("LAMP_CHUNK_TRACE: " + phase + " tick=" + level.getGameTime()
-                              + " loaded=" + loaded + " source=" + source + " west=" + west + " east=" + east
-                              + " active=" + active + " due=" + due + " thisOwnerPlanning="
-                              + java.util.Objects.equals(jobOwner, lamp.asLong()));
+                      var due = ((Map<?, ?>) field(state, state.getClass(), "dueOwners")).get(lamp.asLong());
+                      System.out.println("LAMP_BOUNDARY_TRACE: " + label + " elapsed=" + elapsed
+                              + " west=" + west + " east=" + east + " plannedWest=" + plannedWest
+                              + " plannedEast=" + plannedEast + " due=" + due);
+                      return west == 97 && east == 81 && plannedWest == 97 && plannedEast == 81;
                   } catch (ReflectiveOperationException e) {
                       throw new IllegalStateException("Could not inspect fixture state", e);
                   }
               }
           }
           JAVA
-          python3 - "$nbt_dir/lamp_smoke_empty.nbt" <<'PY'
-          import gzip, struct, sys
-          def utf(s):
-              b = s.encode("utf-8")
-              return struct.pack(">H", len(b)) + b
-          def tag(t, name, payload):
-              return bytes([t]) + utf(name) + payload
-          def list_tag(name, element, *values):
-              return tag(9, name, bytes([element]) + struct.pack(">i", len(values)) + b"".join(values))
-          palette = tag(8, "Name", utf("minecraft:air")) + b"\x00"
-          root = tag(3, "DataVersion", struct.pack(">i", 3955))
-          root += list_tag("size", 3, *(struct.pack(">i", n) for n in (8, 6, 8)))
-          root += list_tag("palette", 10, palette) + list_tag("blocks", 10) + list_tag("entities", 10)
-          with gzip.open(sys.argv[1], "wb") as stream:
-              stream.write(tag(10, "", root + b"\x00"))
-          PY
+          printf 'eula=true\n' >"$harness/run/eula.txt"
+          printf '%s\n' 'level-type=minecraft:flat' 'generate-structures=false' 'online-mode=true' 'server-ip=127.0.0.1' 'server-port=25575' 'view-distance=3' 'simulation-distance=3' >"$harness/run/server.properties"
           mkdir -p chunk-evidence
           python3 - <<'PY'
           import hashlib, json, pathlib, urllib.parse, urllib.request
@@ -235,27 +202,28 @@ jobs:
           assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
           pathlib.Path("published-6.0.3.jar").write_bytes(content)
           PY
-          echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  candidate-fixture/lightestlamp-6.0.4.jar' | sha256sum -c
           failed=0
-          cp published-6.0.3.jar "$harness/run/mods/lightestlamp.jar"
-          CHUNK_EXPECTATION=published bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/published.log || failed=1
-          if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/published-world"; fi
-          cp candidate-fixture/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
-          CHUNK_EXPECTATION=known_bad bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/candidate.log || failed=1
-          if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/prior-world"; fi
-          bash ./gradlew --no-daemon build
-          cp build/libs/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
-          CHUNK_EXPECTATION=repaired bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runGameTestServer |& tee chunk-evidence/repaired.log || failed=1
-          for result in published candidate repaired; do
-            grep -F 'LAMP_CHUNK_TRACE: control:final' "chunk-evidence/$result.log"
-            grep -F 'LAMP_CHUNK_TRACE: late:final' "chunk-evidence/$result.log"
+          for result in published candidate; do
+            if [[ "$result" == published ]]; then
+              cp published-6.0.3.jar "$harness/run/mods/lightestlamp.jar"
+            else
+              candidate="$(find candidate-fixture -type f -name 'lightestlamp-6.0.4.jar' -print)"
+              test -f "$candidate"
+              cp "$candidate" "$harness/run/mods/lightestlamp.jar"
+            fi
+            sha256sum "$harness/run/mods/lightestlamp.jar" | tee "chunk-evidence/$result.sha256"
+            timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runServer |& tee "chunk-evidence/$result.log" || failed=1
+            grep -F 'LAMP_BOUNDARY_TRACE: edge elapsed=180' "chunk-evidence/$result.log" || failed=1
+            grep -F 'LAMP_BOUNDARY_TRACE: mid elapsed=180' "chunk-evidence/$result.log" || failed=1
+            grep -F 'LAMP_BOUNDARY_RESULT: positive=true' "chunk-evidence/$result.log" || failed=1
+            if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/$result-world"; fi
           done
           exit "$failed"
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: adjacent-chunk-parity-evidence
+          name: dedicated-boundary-control-evidence
           path: chunk-evidence
           retention-days: 7
           if-no-files-found: warn
