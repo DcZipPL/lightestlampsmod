@@ -1,4 +1,4 @@
-name: Dedicated server lamp mutation trace
+name: Dedicated server lamp empty section control
 on:
   push:
     branches:
@@ -90,6 +90,8 @@ jobs:
           import net.minecraft.server.level.ServerLevel;
           import net.minecraft.world.level.block.state.BlockState;
           import net.minecraft.world.level.block.Block;
+          import net.minecraft.world.level.block.Blocks;
+          import net.minecraft.world.level.ChunkPos;
           import net.neoforged.fml.common.Mod;
           import net.neoforged.neoforge.common.NeoForge;
           import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -142,6 +144,7 @@ jobs:
                           System.out.println("LAMP_BOUNDARY_RESULT: positive=" + (edge && mid));
                           probe(level, EDGE.east(3));
                       } else if (elapsed == 201) {
+                          System.out.println("LAMP_BOUNDARY_ANCHOR: recovered=" + edge);
                           event.getServer().halt(false);
                       }
                   }
@@ -203,12 +206,23 @@ jobs:
                       apply.setAccessible(true);
                       apply.invoke(state, constructor.newInstance(p.asLong(), true));
                       System.out.println("LAMP_BOUNDARY_PROBE: apply returned state=" + level.getBlockState(p));
+                      if (managed(level.getBlockState(p))) {
+                          throw new IllegalStateException("Expected rejection in the empty section before adding a stone block");
+                      }
                       var standalone = p.above(18);
                       var original = level.getBlockState(standalone);
                       boolean changed = level.setBlock(standalone, ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()
                               .defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                       System.out.println("LAMP_BOUNDARY_PROBE: direct setBlock original=" + original
                               + " returned=" + changed + " state=" + level.getBlockState(standalone));
+                      if (changed) throw new IllegalStateException("Empty section accepted light air");
+                      var anchor = p.offset(10, 0, 6);
+                      if (!level.setBlockAndUpdate(anchor, Blocks.STONE.defaultBlockState())) {
+                          throw new IllegalStateException("Failed to place stone in the neighbor section");
+                      }
+                      apply.invoke(state, constructor.newInstance(p.asLong(), true));
+                      System.out.println("LAMP_BOUNDARY_ANCHOR: sourcePlaced=" + managed(level.getBlockState(p)));
+                      LampLightManager.reconcileChunk(level, new ChunkPos(p));
                   } catch (ReflectiveOperationException e) {
                       throw new IllegalStateException("Mutation probe failed", e);
                   }
@@ -244,7 +258,7 @@ jobs:
             timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runServer |& tee "chunk-evidence/$result.log" || failed=1
             grep -F 'LAMP_BOUNDARY_TRACE: edge elapsed=180' "chunk-evidence/$result.log" || failed=1
             grep -F 'LAMP_BOUNDARY_TRACE: mid elapsed=180' "chunk-evidence/$result.log" || failed=1
-            grep -F 'LAMP_BOUNDARY_PROBE: direct setBlock' "chunk-evidence/$result.log" || failed=1
+            grep -F 'LAMP_BOUNDARY_ANCHOR: recovered=true' "chunk-evidence/$result.log" || failed=1
             if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/$result-world"; fi
           done
           exit "$failed"
