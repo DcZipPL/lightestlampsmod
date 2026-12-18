@@ -1,4 +1,4 @@
-name: Dedicated server lamp empty section control
+name: Dedicated server prototype for empty light sections
 on:
   push:
     branches:
@@ -29,7 +29,7 @@ jobs:
           artifact-ids: 16885387404
           merge-multiple: true
           path: candidate-fixture
-      - name: Compare published and exact candidate in preloaded flat chunks
+      - name: Compare the exact draft and non-air light-block prototype
         shell: bash
         run: |
           set -euo pipefail
@@ -52,6 +52,7 @@ jobs:
                   server {
                       type = 'server'
                       programArgument '--nogui'
+                      systemProperty 'lightestlamp.prototype', providers.gradleProperty('lightPrototype').orElse('false').get()
                   }
               }
               mods {
@@ -91,6 +92,7 @@ jobs:
           import net.minecraft.world.level.block.state.BlockState;
           import net.minecraft.world.level.block.Block;
           import net.minecraft.world.level.block.Blocks;
+          import net.minecraft.world.level.LightLayer;
           import net.minecraft.world.level.ChunkPos;
           import net.neoforged.fml.common.Mod;
           import net.neoforged.neoforge.common.NeoForge;
@@ -140,13 +142,25 @@ jobs:
                   if (elapsed <= 30 || elapsed == 100 || elapsed == 180 || elapsed == 181 || elapsed == 201) {
                       boolean edge = snapshot(level, EDGE, "edge", elapsed);
                       boolean mid = snapshot(level, MID, "mid", elapsed);
-                      if (elapsed == 180) {
+                      if (elapsed == 180 && Boolean.getBoolean("lightestlamp.prototype")) {
+                          var p = EDGE.east(3);
+                          var light = level.getBrightness(LightLayer.BLOCK, p);
+                          System.out.println("LAMP_PROTOTYPE: placed=" + (edge && mid) + " level=" + light);
+                      } else if (elapsed == 180) {
                           System.out.println("LAMP_BOUNDARY_RESULT: positive=" + (edge && mid));
                           probe(level, EDGE.east(3));
+                      } else if (elapsed == 201 && Boolean.getBoolean("lightestlamp.prototype")) {
+                          level.removeBlock(EDGE, false);
                       } else if (elapsed == 201) {
                           System.out.println("LAMP_BOUNDARY_ANCHOR: recovered=" + edge);
                           event.getServer().halt(false);
                       }
+                  }
+                  if (elapsed == 281 && Boolean.getBoolean("lightestlamp.prototype")) {
+                      var p = EDGE.east(3);
+                      System.out.println("LAMP_PROTOTYPE: removed=" + level.getBlockState(p).is(Blocks.AIR)
+                              + " level=" + level.getBrightness(LightLayer.BLOCK, p));
+                      event.getServer().halt(false);
                   }
               }
 
@@ -232,36 +246,43 @@ jobs:
           printf 'eula=true\n' >"$harness/run/eula.txt"
           printf '%s\n' 'level-type=minecraft:flat' 'generate-structures=false' 'online-mode=true' 'server-ip=127.0.0.1' 'server-port=25575' 'view-distance=3' 'simulation-distance=3' >"$harness/run/server.properties"
           mkdir -p chunk-evidence
+          candidate="$(find candidate-fixture -type f -name 'lightestlamp-6.0.4.jar' -print)"
+          test -f "$candidate"
+          cp "$candidate" "$harness/run/mods/lightestlamp.jar"
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runServer |& tee chunk-evidence/candidate.log
+          grep -F 'LAMP_BOUNDARY_ANCHOR: recovered=true' chunk-evidence/candidate.log
+          mv "$harness/run/world" "$harness/candidate-world"
           python3 - <<'PY'
-          import hashlib, json, pathlib, urllib.parse, urllib.request
-          with urllib.request.urlopen("https://api.modrinth.com/v2/version/qVbDBvTB", timeout=30) as f:
-              version = json.load(f)
-          assert version["version_number"] == "6.0.3" and "neoforge" in version["loaders"] and "1.21.1" in version["game_versions"]
-          jar = next(x for x in version["files"] if x["primary"])
-          url = urllib.parse.urlparse(jar["url"])
-          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
-          with urllib.request.urlopen(jar["url"], timeout=45) as f:
-              content = f.read(12_000_001)
-          assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
-          pathlib.Path("published-6.0.3.jar").write_bytes(content)
+          from pathlib import Path
+          path = Path("src/main/java/dev/prefex/lightestlamp/blocks/LightAirBlock.java")
+          s = path.read_text()
+          s = s.replace("import net.minecraft.world.level.block.AirBlock;", "import net.minecraft.world.level.block.RenderShape;")
+          s = s.replace("import net.minecraft.world.level.block.Blocks;", """import net.minecraft.world.phys.shapes.CollisionContext;
+          import net.minecraft.world.phys.shapes.Shapes;
+          import net.minecraft.world.phys.shapes.VoxelShape;""")
+          s = s.replace("extends AirBlock", "extends Block")
+          s = s.replace("super(Block.Properties.ofFullCopy(Blocks.AIR));",
+                        "super(Block.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));")
+          original = """    protected boolean isAir(BlockState state) {
+                  return true;
+              }"""
+          assert original in s
+          s = s.replace(original, """    protected RenderShape getRenderShape(BlockState state) {
+                  return RenderShape.INVISIBLE;
+              }
+
+              @Override
+              protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+                  return Shapes.empty();
+              }""")
+          path.write_text(s)
           PY
-          failed=0
-          for result in published candidate; do
-            if [[ "$result" == published ]]; then
-              cp published-6.0.3.jar "$harness/run/mods/lightestlamp.jar"
-            else
-              candidate="$(find candidate-fixture -type f -name 'lightestlamp-6.0.4.jar' -print)"
-              test -f "$candidate"
-              cp "$candidate" "$harness/run/mods/lightestlamp.jar"
-            fi
-            sha256sum "$harness/run/mods/lightestlamp.jar" | tee "chunk-evidence/$result.sha256"
-            timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runServer |& tee "chunk-evidence/$result.log" || failed=1
-            grep -F 'LAMP_BOUNDARY_TRACE: edge elapsed=180' "chunk-evidence/$result.log" || failed=1
-            grep -F 'LAMP_BOUNDARY_TRACE: mid elapsed=180' "chunk-evidence/$result.log" || failed=1
-            grep -F 'LAMP_BOUNDARY_ANCHOR: recovered=true' "chunk-evidence/$result.log" || failed=1
-            if [[ -d "$harness/run/world" ]]; then mv "$harness/run/world" "$harness/$result-world"; fi
-          done
-          exit "$failed"
+          git diff -- src/main/java/dev/prefex/lightestlamp/blocks/LightAirBlock.java >chunk-evidence/prototype.patch
+          bash ./gradlew --no-daemon build |& tee chunk-evidence/prototype-build.log
+          cp build/libs/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
+          grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/prototype.log
+          grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/prototype.log
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
