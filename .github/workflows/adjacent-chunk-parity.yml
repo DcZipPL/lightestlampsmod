@@ -1,4 +1,4 @@
-name: Dedicated server prototype for empty light sections
+name: Dedicated server prototype surface-height regression
 on:
   push:
     branches:
@@ -29,7 +29,7 @@ jobs:
           artifact-ids: 16885387404
           merge-multiple: true
           path: candidate-fixture
-      - name: Compare the exact draft and non-air light-block prototype
+      - name: Check invisible light against surface height and lightning rod eligibility
         shell: bash
         run: |
           set -euo pipefail
@@ -93,6 +93,7 @@ jobs:
           import net.minecraft.world.level.block.Block;
           import net.minecraft.world.level.block.Blocks;
           import net.minecraft.world.level.LightLayer;
+          import net.minecraft.world.level.levelgen.Heightmap;
           import net.minecraft.world.level.ChunkPos;
           import net.neoforged.fml.common.Mod;
           import net.neoforged.neoforge.common.NeoForge;
@@ -104,6 +105,7 @@ jobs:
               private static final BlockPos MID = new BlockPos(8328, 200, 8328);
               private static final int[][] FORCED = {{500,500}, {501,500}, {520,520}};
               private int tick, ready, placed;
+              private int baselineSurface;
 
               public LampChunkParityTest() {
                   NeoForge.EVENT_BUS.addListener(this::tick);
@@ -132,6 +134,19 @@ jobs:
                                   throw new IllegalStateException("Lamp placement failed: " + lamp);
                               }
                           }
+                          if (Boolean.getBoolean("lightestlamp.prototype")) {
+                              var support = EDGE.east(3).below(16);
+                              var rod = support.above();
+                              level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
+                              level.setBlockAndUpdate(rod, Blocks.LIGHTNING_ROD.defaultBlockState());
+                              if (!level.getBlockState(rod).is(Blocks.LIGHTNING_ROD)) {
+                                  throw new IllegalStateException("Lightning rod control could not be placed");
+                              }
+                              baselineSurface = surface(level, "before");
+                              if (baselineSurface != rod.getY() + 1) {
+                                  throw new IllegalStateException("Lightning rod should start at surface");
+                              }
+                          }
                           placed = tick;
                       } else if (tick >= 300) {
                           throw new IllegalStateException("Forced chunks did not become ready");
@@ -145,6 +160,8 @@ jobs:
                       if (elapsed == 180 && Boolean.getBoolean("lightestlamp.prototype")) {
                           var p = EDGE.east(3);
                           var light = level.getBrightness(LightLayer.BLOCK, p);
+                          int height = surface(level, "active");
+                          System.out.println("LAMP_SURFACE_RESULT: unchanged=" + (height == baselineSurface));
                           System.out.println("LAMP_PROTOTYPE: placed=" + (edge && mid) + " level=" + light);
                       } else if (elapsed == 180) {
                           System.out.println("LAMP_BOUNDARY_RESULT: positive=" + (edge && mid));
@@ -160,8 +177,19 @@ jobs:
                       var p = EDGE.east(3);
                       System.out.println("LAMP_PROTOTYPE: removed=" + level.getBlockState(p).is(Blocks.AIR)
                               + " level=" + level.getBrightness(LightLayer.BLOCK, p));
+                      surface(level, "after");
                       event.getServer().halt(false);
                   }
+              }
+
+              private static int surface(ServerLevel level, String stage) {
+                  var p = EDGE.east(3);
+                  int h = level.getHeight(Heightmap.Types.WORLD_SURFACE, p.getX(), p.getZ());
+                  int motion = level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ());
+                  boolean rodAtSurface = h == p.getY() - 14;
+                  System.out.println("LAMP_SURFACE_TRACE: " + stage + " worldSurface=" + h
+                          + " motionBlocking=" + motion + " rodAtSurface=" + rodAtSurface);
+                  return h;
               }
 
               private static Object field(Object owner, Class<?> type, String name) throws ReflectiveOperationException {
@@ -283,6 +311,8 @@ jobs:
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/prototype.log
+          grep -F 'LAMP_SURFACE_TRACE: after' chunk-evidence/prototype.log
+          grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/prototype.log
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
