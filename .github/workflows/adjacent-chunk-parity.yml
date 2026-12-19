@@ -1,4 +1,4 @@
-name: Dedicated server migration test for invisible light
+name: Dedicated server published world and second restart
 on:
   push:
     branches:
@@ -7,7 +7,6 @@ on:
       - .github/workflows/adjacent-chunk-parity.yml
 permissions:
   contents: read
-  actions: read
 jobs:
   boundary:
     runs-on: ubuntu-24.04
@@ -22,14 +21,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/wrapper-validation@v5
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 49552150179
-          artifact-ids: 16885387404
-          merge-multiple: true
-          path: candidate-fixture
-      - name: Keep invisible light out of vanilla surface heightmaps
+      - name: Migrate a published world and verify removal across a second restart
         shell: bash
         run: |
           set -euo pipefail
@@ -54,6 +46,7 @@ jobs:
                       programArgument '--nogui'
                       systemProperty 'lightestlamp.prototype', providers.gradleProperty('lightPrototype').orElse('false').get()
                       systemProperty 'lightestlamp.resume', providers.gradleProperty('lightResume').orElse('false').get()
+                      systemProperty 'lightestlamp.afterRemoval', providers.gradleProperty('lightAfterRemoval').orElse('false').get()
                   }
               }
               mods {
@@ -121,7 +114,9 @@ jobs:
                   for (int[] pos : FORCED) full &= level.getChunkSource().getChunkNow(pos[0], pos[1]) != null;
                   if (placed == 0) {
                       ready = full ? ready + 1 : 0;
-                      if (ready == 20 && Boolean.getBoolean("lightestlamp.resume")) {
+                      if (ready == 20 && Boolean.getBoolean("lightestlamp.afterRemoval")) {
+                          placed = tick;
+                      } else if (ready == 20 && Boolean.getBoolean("lightestlamp.resume")) {
                           if (!level.getBlockState(EDGE).is(ModBlocks.LUMINANT_OMEGA_LAMP.get())
                                   || !level.getBlockState(MID).is(ModBlocks.LUMINANT_OMEGA_LAMP.get())
                                   || !level.getBlockState(EDGE.east(3).offset(10,0,6)).is(Blocks.AIR)) {
@@ -164,6 +159,21 @@ jobs:
                       return;
                   }
                   int elapsed = tick - placed;
+                  if (Boolean.getBoolean("lightestlamp.afterRemoval")) {
+                      if (elapsed == 100) {
+                          var p = EDGE.east(3);
+                          boolean clear = level.getBlockState(EDGE).is(Blocks.AIR)
+                                  && level.getBlockState(p).is(Blocks.AIR)
+                                  && level.getBrightness(LightLayer.BLOCK, p) == 0;
+                          boolean remaining = level.getBlockState(MID).is(ModBlocks.LUMINANT_OMEGA_LAMP.get())
+                                  && managed(level.getBlockState(MID.east(3)))
+                                  && level.getBrightness(LightLayer.BLOCK, MID.east(3)) == 15;
+                          System.out.println("LAMP_PUBLISHED_RESTART: removed=" + clear + " unrelatedLamp=" + remaining
+                                  + " worldSurface=" + surface(level, "second-reopen"));
+                          event.getServer().halt(false);
+                      }
+                      return;
+                  }
                   if (elapsed <= 30 || elapsed == 100 || elapsed == 180 || elapsed == 181 || elapsed == 201) {
                       boolean edge = snapshot(level, EDGE, "edge", elapsed);
                       boolean mid = snapshot(level, MID, "mid", elapsed);
@@ -285,9 +295,19 @@ jobs:
           printf 'eula=true\n' >"$harness/run/eula.txt"
           printf '%s\n' 'level-type=minecraft:flat' 'generate-structures=false' 'online-mode=true' 'server-ip=127.0.0.1' 'server-port=25575' 'view-distance=3' 'simulation-distance=3' >"$harness/run/server.properties"
           mkdir -p chunk-evidence
-          candidate="$(find candidate-fixture -type f -name 'lightestlamp-6.0.4.jar' -print)"
-          test -f "$candidate"
-          cp "$candidate" "$harness/run/mods/lightestlamp.jar"
+          python3 - "$harness/run/mods/lightestlamp.jar" <<'PY'
+          import hashlib, json, pathlib, sys, urllib.parse, urllib.request
+          with urllib.request.urlopen("https://api.modrinth.com/v2/version/qVbDBvTB", timeout=30) as f:
+              version = json.load(f)
+          assert version["version_number"] == "6.0.3" and "neoforge" in version["loaders"] and "1.21.1" in version["game_versions"]
+          jar = next(x for x in version["files"] if x["primary"])
+          url = urllib.parse.urlparse(jar["url"])
+          assert url.scheme == "https" and url.hostname == "cdn.modrinth.com"
+          with urllib.request.urlopen(jar["url"], timeout=45) as f:
+              content = f.read(12_000_001)
+          assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
+          pathlib.Path(sys.argv[1]).write_bytes(content)
+          PY
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runServer |& tee chunk-evidence/candidate.log
           grep -F 'LAMP_BOUNDARY_ANCHOR: recovered=true' chunk-evidence/candidate.log
           mv "$harness/run/world" "$harness/candidate-world"
@@ -366,6 +386,8 @@ jobs:
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/migration.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/migration.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/migration.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightAfterRemoval=true runServer |& tee chunk-evidence/reopened.log
+          grep -F 'LAMP_PUBLISHED_RESTART: removed=true unrelatedLamp=true worldSurface=186' chunk-evidence/reopened.log
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
