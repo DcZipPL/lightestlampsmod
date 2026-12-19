@@ -1,4 +1,4 @@
-name: Dedicated server prototype surface-height regression
+name: Dedicated server compatibility test for invisible light
 on:
   push:
     branches:
@@ -29,7 +29,7 @@ jobs:
           artifact-ids: 16885387404
           merge-multiple: true
           path: candidate-fixture
-      - name: Check invisible light against surface height and lightning rod eligibility
+      - name: Keep invisible light out of vanilla surface heightmaps
         shell: bash
         run: |
           set -euo pipefail
@@ -305,13 +305,48 @@ jobs:
               }""")
           path.write_text(s)
           PY
-          git diff -- src/main/java/dev/prefex/lightestlamp/blocks/LightAirBlock.java >chunk-evidence/prototype.patch
+          mixin_dir=src/main/java/dev/prefex/lightestlamp/mixin
+          mkdir -p "$mixin_dir"
+          cat >"$mixin_dir/LightSurfaceMixin.java" <<'JAVA'
+          package dev.prefex.lightestlamp.mixin;
+
+          import java.util.function.Predicate;
+          import dev.prefex.lightestlamp.blocks.LightAirBlock;
+          import net.minecraft.world.level.block.state.BlockState;
+          import net.minecraft.world.level.levelgen.Heightmap;
+          import org.spongepowered.asm.mixin.Mixin;
+          import org.spongepowered.asm.mixin.injection.At;
+          import org.spongepowered.asm.mixin.injection.Inject;
+          import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+          @Mixin(Heightmap.Types.class)
+          abstract class LightSurfaceMixin {
+              @Inject(method = "isOpaque", at = @At("RETURN"), cancellable = true)
+              private void lightestlamp$ignoreManagedLightInSurface(CallbackInfoReturnable<Predicate<BlockState>> cir) {
+                  Object type = this;
+                  if (type != Heightmap.Types.WORLD_SURFACE && type != Heightmap.Types.WORLD_SURFACE_WG) return;
+                  Predicate<BlockState> vanilla = cir.getReturnValue();
+                  cir.setReturnValue(state -> !(state.getBlock() instanceof LightAirBlock) && vanilla.test(state));
+              }
+          }
+          JAVA
+          cat >src/main/resources/lightestlamp.surface-prototype.mixins.json <<'JSON'
+          {"required":true,"minVersion":"0.8","package":"dev.prefex.lightestlamp.mixin","compatibilityLevel":"JAVA_21","mixins":["LightSurfaceMixin"],"injectors":{"defaultRequire":1}}
+          JSON
+          cat >>src/main/templates/META-INF/neoforge.mods.toml <<'TOML'
+
+          [[mixins]]
+          config="lightestlamp.surface-prototype.mixins.json"
+          TOML
+          cp "$mixin_dir/LightSurfaceMixin.java" chunk-evidence/
+          git diff -- src/main/java/dev/prefex/lightestlamp/blocks/LightAirBlock.java src/main/templates/META-INF/neoforge.mods.toml >chunk-evidence/prototype.patch
           bash ./gradlew --no-daemon build |& tee chunk-evidence/prototype-build.log
           cp build/libs/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/prototype.log
-          grep -F 'LAMP_SURFACE_TRACE: after' chunk-evidence/prototype.log
+          grep -F 'LAMP_SURFACE_TRACE: active worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
+          grep -F 'LAMP_SURFACE_TRACE: after worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/prototype.log
       - name: Upload diagnostics
         if: always()
