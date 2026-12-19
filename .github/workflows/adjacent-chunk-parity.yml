@@ -1,4 +1,4 @@
-name: Dedicated server compatibility test for invisible light
+name: Dedicated server migration test for invisible light
 on:
   push:
     branches:
@@ -53,6 +53,7 @@ jobs:
                       type = 'server'
                       programArgument '--nogui'
                       systemProperty 'lightestlamp.prototype', providers.gradleProperty('lightPrototype').orElse('false').get()
+                      systemProperty 'lightestlamp.resume', providers.gradleProperty('lightResume').orElse('false').get()
                   }
               }
               mods {
@@ -120,7 +121,16 @@ jobs:
                   for (int[] pos : FORCED) full &= level.getChunkSource().getChunkNow(pos[0], pos[1]) != null;
                   if (placed == 0) {
                       ready = full ? ready + 1 : 0;
-                      if (ready == 20) {
+                      if (ready == 20 && Boolean.getBoolean("lightestlamp.resume")) {
+                          if (!level.getBlockState(EDGE).is(ModBlocks.LUMINANT_OMEGA_LAMP.get())
+                                  || !level.getBlockState(MID).is(ModBlocks.LUMINANT_OMEGA_LAMP.get())
+                                  || !level.getBlockState(EDGE.east(3).offset(10,0,6)).is(Blocks.AIR)) {
+                              throw new IllegalStateException("Expected legacy lamps and no stone anchor after restart");
+                          }
+                          baselineSurface = 186;
+                          surface(level, "legacy-reopen");
+                          placed = tick;
+                      } else if (ready == 20) {
                           for (BlockPos lamp : new BlockPos[]{EDGE, MID}) {
                               for (int dx = -5; dx <= 5; dx++) for (int dy = -3; dy <= 3; dy++) {
                                   for (int dz = -3; dz <= 3; dz++) {
@@ -134,7 +144,7 @@ jobs:
                                   throw new IllegalStateException("Lamp placement failed: " + lamp);
                               }
                           }
-                          if (Boolean.getBoolean("lightestlamp.prototype")) {
+                          {
                               var support = EDGE.east(3).below(16);
                               var rod = support.above();
                               level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
@@ -170,6 +180,7 @@ jobs:
                           level.removeBlock(EDGE, false);
                       } else if (elapsed == 201) {
                           System.out.println("LAMP_BOUNDARY_ANCHOR: recovered=" + edge);
+                          level.removeBlock(EDGE.east(3).offset(10,0,6), false);
                           event.getServer().halt(false);
                       }
                   }
@@ -348,6 +359,13 @@ jobs:
           grep -F 'LAMP_SURFACE_TRACE: active worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_TRACE: after worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/prototype.log
+          mv "$harness/run/world" "$harness/fresh-prototype-world"
+          mv "$harness/candidate-world" "$harness/run/world"
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
+          grep -F 'LAMP_SURFACE_TRACE: legacy-reopen worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/migration.log
+          grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/migration.log
+          grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/migration.log
+          grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/migration.log
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
