@@ -1,4 +1,4 @@
-name: Dedicated server published world and second restart
+name: Dedicated server genuine late-chunk comparison
 on:
   push:
     branches:
@@ -83,6 +83,8 @@ jobs:
           import dev.prefex.lightestlamp.lighting.LampLightManager;
           import net.minecraft.core.BlockPos;
           import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.server.level.TicketType;
+          import net.neoforged.neoforge.event.level.ChunkEvent;
           import net.minecraft.world.level.block.state.BlockState;
           import net.minecraft.world.level.block.Block;
           import net.minecraft.world.level.block.Blocks;
@@ -100,18 +102,50 @@ jobs:
               private static final int[][] FORCED = {{500,500}, {501,500}, {520,520}};
               private int tick, ready, placed;
               private int baselineSurface;
+              private static final ChunkPos LATE_OWNER = new ChunkPos(600, 600);
+              private static final ChunkPos LATE_NEIGHBOR = new ChunkPos(601, 600);
+              private static final BlockPos LATE_LAMP = new BlockPos(9615, 200, 9608);
+              private static final TicketType<ChunkPos> NARROW = TicketType.create("lightestlamp_late_fixture",
+                      java.util.Comparator.comparingLong(ChunkPos::toLong));
+              private int neighborRequested, neighborEvent, lateReady;
+
+              private static boolean lateTrial() {
+                  return Boolean.getBoolean("lightestlamp.prototype")
+                          && !Boolean.getBoolean("lightestlamp.resume")
+                          && !Boolean.getBoolean("lightestlamp.afterRemoval");
+              }
+
+              private void onChunkLoad(ChunkEvent.Load event) {
+                  if (lateTrial() && neighborRequested > 0 && event.getLevel() instanceof ServerLevel
+                          && event.getChunk().getPos().equals(LATE_NEIGHBOR)) {
+                      neighborEvent = tick;
+                      System.out.println("LAMP_LATE_EVENT: tick=" + tick + " request=" + neighborRequested);
+                  }
+              }
 
               public LampChunkParityTest() {
                   NeoForge.EVENT_BUS.addListener(this::tick);
+                  NeoForge.EVENT_BUS.addListener(this::onChunkLoad);
               }
 
               private void tick(ServerTickEvent.Post event) {
                   ServerLevel level = event.getServer().overworld();
                   if (++tick == 1) {
                       for (int[] pos : FORCED) level.setChunkForced(pos[0], pos[1], true);
+                      if (lateTrial()) {
+                          level.getChunkSource().addRegionTicket(NARROW, LATE_OWNER, 0, LATE_OWNER);
+                          level.getChunk(LATE_OWNER.x, LATE_OWNER.z);
+                      }
                   }
                   boolean full = true;
                   for (int[] pos : FORCED) full &= level.getChunkSource().getChunkNow(pos[0], pos[1]) != null;
+                  if (lateTrial()) {
+                      var chunks = level.getChunkSource();
+                      boolean readyForLate = chunks.getChunkNow(LATE_OWNER.x,LATE_OWNER.z) != null
+                              && chunks.getChunkNow(LATE_NEIGHBOR.x,LATE_NEIGHBOR.z) == null;
+                      lateReady = readyForLate ? lateReady + 1 : 0;
+                      if (placed == 0) full &= lateReady >= 4;
+                  }
                   if (placed == 0) {
                       ready = full ? ready + 1 : 0;
                       if (ready == 20 && Boolean.getBoolean("lightestlamp.afterRemoval")) {
@@ -152,6 +186,11 @@ jobs:
                                   throw new IllegalStateException("Lightning rod should start at surface");
                               }
                           }
+                          if (lateTrial()) {
+                              if (!level.setBlockAndUpdate(LATE_LAMP, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState())) {
+                                  throw new IllegalStateException("Could not place late-load lamp");
+                              }
+                          }
                           placed = tick;
                       } else if (tick >= 300) {
                           throw new IllegalStateException("Forced chunks did not become ready");
@@ -173,6 +212,21 @@ jobs:
                           event.getServer().halt(false);
                       }
                       return;
+                  }
+                  if (lateTrial() && elapsed == 100) {
+                      var chunks = level.getChunkSource();
+                      boolean absent = chunks.getChunkNow(LATE_NEIGHBOR.x,LATE_NEIGHBOR.z) == null;
+                      boolean west = managed(level.getBlockState(LATE_LAMP.west(3)));
+                      System.out.println("LAMP_LATE_BEFORE: west=" + west + " neighborAbsent=" + absent);
+                      if (!west || !absent) throw new IllegalStateException("Late-load precondition did not hold");
+                      neighborRequested = tick;
+                      level.setChunkForced(LATE_NEIGHBOR.x, LATE_NEIGHBOR.z, true);
+                  }
+                  if (lateTrial() && elapsed == 281) {
+                      var p = LATE_LAMP.east(3);
+                      System.out.println("LAMP_LATE_RESULT: event=" + (neighborEvent >= neighborRequested)
+                              + " source=" + managed(level.getBlockState(p))
+                              + " level=" + level.getBrightness(LightLayer.BLOCK,p));
                   }
                   if (elapsed <= 30 || elapsed == 100 || elapsed == 180 || elapsed == 181 || elapsed == 201) {
                       boolean edge = snapshot(level, EDGE, "edge", elapsed);
@@ -379,6 +433,8 @@ jobs:
           grep -F 'LAMP_SURFACE_TRACE: active worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_TRACE: after worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/prototype.log
+          grep -F 'LAMP_LATE_BEFORE: west=true neighborAbsent=true' chunk-evidence/prototype.log
+          grep -F 'LAMP_LATE_RESULT: event=true source=true level=15' chunk-evidence/prototype.log
           mv "$harness/run/world" "$harness/fresh-prototype-world"
           mv "$harness/candidate-world" "$harness/run/world"
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
