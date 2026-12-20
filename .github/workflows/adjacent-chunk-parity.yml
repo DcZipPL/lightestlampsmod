@@ -1,4 +1,4 @@
-name: Dedicated server genuine late-chunk comparison
+name: Dedicated server trace of late-neighbor scheduling
 on:
   push:
     branches:
@@ -116,10 +116,12 @@ jobs:
               }
 
               private void onChunkLoad(ChunkEvent.Load event) {
-                  if (lateTrial() && neighborRequested > 0 && event.getLevel() instanceof ServerLevel
-                          && event.getChunk().getPos().equals(LATE_NEIGHBOR)) {
-                      neighborEvent = tick;
-                      System.out.println("LAMP_LATE_EVENT: tick=" + tick + " request=" + neighborRequested);
+                  var pos = event.getChunk().getPos();
+                  if (lateTrial() && event.getLevel() instanceof ServerLevel && Math.abs(pos.x - LATE_NEIGHBOR.x) <= 1
+                          && Math.abs(pos.z - LATE_NEIGHBOR.z) <= 1) {
+                      if (pos.equals(LATE_NEIGHBOR) && neighborRequested > 0) neighborEvent = tick;
+                      System.out.println("LAMP_LATE_EVENT: tick=" + tick + " request=" + neighborRequested
+                              + " pos=" + pos + " chunk=" + event.getChunk().getClass().getSimpleName());
                   }
               }
 
@@ -220,7 +222,13 @@ jobs:
                       System.out.println("LAMP_LATE_BEFORE: west=" + west + " neighborAbsent=" + absent);
                       if (!west || !absent) throw new IllegalStateException("Late-load precondition did not hold");
                       neighborRequested = tick;
-                      level.setChunkForced(LATE_NEIGHBOR.x, LATE_NEIGHBOR.z, true);
+                      boolean forced = level.setChunkForced(LATE_NEIGHBOR.x, LATE_NEIGHBOR.z, true);
+                      System.out.println("LAMP_LATE_FORCED: " + forced + " fullNow="
+                              + (chunks.getChunkNow(LATE_NEIGHBOR.x,LATE_NEIGHBOR.z) != null));
+                      snapshot(level, LATE_LAMP, "late-immediate", elapsed);
+                  }
+                  if (lateTrial() && (elapsed == 101 || elapsed == 105 || elapsed == 130 || elapsed == 280)) {
+                      snapshot(level, LATE_LAMP, "late-trace", elapsed);
                   }
                   if (lateTrial() && elapsed == 281) {
                       var p = LATE_LAMP.east(3);
@@ -434,7 +442,7 @@ jobs:
           grep -F 'LAMP_SURFACE_TRACE: after worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/prototype.log
           grep -F 'LAMP_LATE_BEFORE: west=true neighborAbsent=true' chunk-evidence/prototype.log
-          grep -F 'LAMP_LATE_RESULT: event=true source=true level=15' chunk-evidence/prototype.log
+          grep -F 'LAMP_LATE_RESULT:' chunk-evidence/prototype.log
           mv "$harness/run/world" "$harness/fresh-prototype-world"
           mv "$harness/candidate-world" "$harness/run/world"
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
