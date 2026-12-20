@@ -1,4 +1,4 @@
-name: Dedicated server trace of late-neighbor scheduling
+name: Dedicated server shared water source regression
 on:
   push:
     branches:
@@ -89,6 +89,8 @@ jobs:
           import net.minecraft.world.level.block.Block;
           import net.minecraft.world.level.block.Blocks;
           import net.minecraft.world.level.LightLayer;
+          import net.minecraft.world.level.material.Fluids;
+          import net.minecraft.core.Direction;
           import net.minecraft.world.level.levelgen.Heightmap;
           import net.minecraft.world.level.ChunkPos;
           import net.neoforged.fml.common.Mod;
@@ -99,9 +101,12 @@ jobs:
           public final class LampChunkParityTest {
               private static final BlockPos EDGE = new BlockPos(8015, 200, 8008);
               private static final BlockPos MID = new BlockPos(8328, 200, 8328);
-              private static final int[][] FORCED = {{500,500}, {501,500}, {520,520}};
+              private static final int[][] FORCED = {{500,500}, {501,500}, {520,520}, {540,540}};
               private int tick, ready, placed;
               private int baselineSurface;
+              private static final BlockPos WATER = new BlockPos(8648, 200, 8648);
+              private static final BlockPos WATER_A = WATER.west(3);
+              private static final BlockPos WATER_B = WATER.east(3);
               private static final ChunkPos LATE_OWNER = new ChunkPos(600, 600);
               private static final ChunkPos LATE_NEIGHBOR = new ChunkPos(601, 600);
               private static final BlockPos LATE_LAMP = new BlockPos(9615, 200, 9608);
@@ -189,6 +194,15 @@ jobs:
                               }
                           }
                           if (lateTrial()) {
+                              level.setBlockAndUpdate(WATER.below(), Blocks.STONE.defaultBlockState());
+                              for (Direction side : Direction.Plane.HORIZONTAL) {
+                                  level.setBlockAndUpdate(WATER.relative(side), Blocks.STONE.defaultBlockState());
+                              }
+                              level.setBlockAndUpdate(WATER, Blocks.WATER.defaultBlockState());
+                              var lantern = ModBlocks.LUMINANT_ABYSSAL_LANTERN.get().defaultBlockState();
+                              if (!level.setBlockAndUpdate(WATER_A, lantern) || !level.setBlockAndUpdate(WATER_B, lantern)) {
+                                  throw new IllegalStateException("Could not place both underwater lamps");
+                              }
                               if (!level.setBlockAndUpdate(LATE_LAMP, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState())) {
                                   throw new IllegalStateException("Could not place late-load lamp");
                               }
@@ -236,6 +250,15 @@ jobs:
                               + " source=" + managed(level.getBlockState(p))
                               + " level=" + level.getBrightness(LightLayer.BLOCK,p));
                   }
+                  if (lateTrial() && elapsed == 100) {
+                      waterSnapshot(level, "both");
+                      level.removeBlock(WATER_A, false);
+                  } else if (lateTrial() && elapsed == 180) {
+                      waterSnapshot(level, "one");
+                      level.removeBlock(WATER_B, false);
+                  } else if (lateTrial() && elapsed == 281) {
+                      waterSnapshot(level, "neither");
+                  }
                   if (elapsed <= 30 || elapsed == 100 || elapsed == 180 || elapsed == 181 || elapsed == 201) {
                       boolean edge = snapshot(level, EDGE, "edge", elapsed);
                       boolean mid = snapshot(level, MID, "mid", elapsed);
@@ -262,6 +285,21 @@ jobs:
                               + " level=" + level.getBrightness(LightLayer.BLOCK, p));
                       surface(level, "after");
                       event.getServer().halt(false);
+                  }
+              }
+
+              private static void waterSnapshot(ServerLevel level, String stage) {
+                  try {
+                      var levels = (Map<?, ?>) field(null, LampLightManager.class, "LEVELS");
+                      var state = levels.get(level);
+                      var refs = (Map<?, ?>) field(state, state.getClass(), "sourceReferences");
+                      var p = level.getBlockState(WATER);
+                      System.out.println("LAMP_WATER_SHARE: " + stage + " refs=" + refs.get(WATER.asLong())
+                              + " managed=" + managed(p) + " plainWater=" + p.is(Blocks.WATER)
+                              + " source=" + (p.getFluidState().is(Fluids.WATER) && p.getFluidState().isSource())
+                              + " level=" + level.getBrightness(LightLayer.BLOCK, WATER));
+                  } catch (ReflectiveOperationException e) {
+                      throw new IllegalStateException("Could not inspect water source references", e);
                   }
               }
 
@@ -443,6 +481,9 @@ jobs:
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/prototype.log
           grep -F 'LAMP_LATE_BEFORE: west=true neighborAbsent=true' chunk-evidence/prototype.log
           grep -F 'LAMP_LATE_RESULT:' chunk-evidence/prototype.log
+          grep -F 'LAMP_WATER_SHARE: both refs=2 managed=true plainWater=false source=true level=15' chunk-evidence/prototype.log
+          grep -F 'LAMP_WATER_SHARE: one refs=1 managed=true plainWater=false source=true level=15' chunk-evidence/prototype.log
+          grep -F 'LAMP_WATER_SHARE: neither refs=null managed=false plainWater=true source=true level=0' chunk-evidence/prototype.log
           mv "$harness/run/world" "$harness/fresh-prototype-world"
           mv "$harness/candidate-world" "$harness/run/world"
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
