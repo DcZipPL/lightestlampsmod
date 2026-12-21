@@ -1,4 +1,4 @@
-name: Dedicated server lighting budget across dimensions
+name: Packaged lamp compatibility across NeoForge versions
 on:
   push:
     branches:
@@ -7,20 +7,48 @@ on:
       - .github/workflows/adjacent-chunk-parity.yml
 permissions:
   contents: read
+  actions: read
 jobs:
   boundary:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 26
+    strategy:
+      fail-fast: false
+      matrix:
+        neo: ['21.1.248', '21.1.266', '21.1.268']
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: c74097c51743ba327797165157eefc0d02009cfd
+          ref: aafce5f3c5f32f24c7d95f0aaf811132707d251a
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/wrapper-validation@v5
+      - name: Wait for the pinned package build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 36); do
+            row=$(curl -fsS --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/50825710702")
+            jq -e '.head_sha == "aafce5f3c5f32f24c7d95f0aaf811132707d251a"' <<<"$row" >/dev/null
+            if jq -e '.status == "completed"' <<<"$row" >/dev/null; then
+              jq -e '.conclusion == "success"' <<<"$row" >/dev/null
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Pinned package build did not complete before timeout" >&2
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50825710702
+          name: lightest-lamps-build
+          path: packaged-candidate
       - name: Migrate a published world and verify removal across a second restart
         shell: bash
         run: |
@@ -481,72 +509,14 @@ jobs:
           assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
           pathlib.Path(sys.argv[1]).write_bytes(content)
           PY
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 runServer |& tee chunk-evidence/candidate.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} runServer |& tee chunk-evidence/candidate.log
           grep -F 'LAMP_BOUNDARY_ANCHOR: recovered=true' chunk-evidence/candidate.log
           mv "$harness/run/world" "$harness/candidate-world"
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("src/main/java/dev/prefex/lightestlamp/blocks/LightAirBlock.java")
-          s = path.read_text()
-          s = s.replace("import net.minecraft.world.level.block.AirBlock;", "import net.minecraft.world.level.block.RenderShape;")
-          s = s.replace("import net.minecraft.world.level.block.Blocks;", """import net.minecraft.world.phys.shapes.CollisionContext;
-          import net.minecraft.world.phys.shapes.Shapes;
-          import net.minecraft.world.phys.shapes.VoxelShape;""")
-          s = s.replace("extends AirBlock", "extends Block")
-          s = s.replace("super(Block.Properties.ofFullCopy(Blocks.AIR));",
-                        "super(Block.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));")
-          original = """    protected boolean isAir(BlockState state) {
-                  return true;
-              }"""
-          assert original in s
-          s = s.replace(original, """    protected RenderShape getRenderShape(BlockState state) {
-                  return RenderShape.INVISIBLE;
-              }
-
-              @Override
-              protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-                  return Shapes.empty();
-              }""")
-          path.write_text(s)
-          PY
-          mixin_dir=src/main/java/dev/prefex/lightestlamp/mixin
-          mkdir -p "$mixin_dir"
-          cat >"$mixin_dir/LightSurfaceMixin.java" <<'JAVA'
-          package dev.prefex.lightestlamp.mixin;
-
-          import java.util.function.Predicate;
-          import dev.prefex.lightestlamp.blocks.LightAirBlock;
-          import net.minecraft.world.level.block.state.BlockState;
-          import net.minecraft.world.level.levelgen.Heightmap;
-          import org.spongepowered.asm.mixin.Mixin;
-          import org.spongepowered.asm.mixin.injection.At;
-          import org.spongepowered.asm.mixin.injection.Inject;
-          import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-          @Mixin(Heightmap.Types.class)
-          abstract class LightSurfaceMixin {
-              @Inject(method = "isOpaque", at = @At("RETURN"), cancellable = true)
-              private void lightestlamp$ignoreManagedLightInSurface(CallbackInfoReturnable<Predicate<BlockState>> cir) {
-                  Object type = this;
-                  if (type != Heightmap.Types.WORLD_SURFACE && type != Heightmap.Types.WORLD_SURFACE_WG) return;
-                  Predicate<BlockState> vanilla = cir.getReturnValue();
-                  cir.setReturnValue(state -> !(state.getBlock() instanceof LightAirBlock) && vanilla.test(state));
-              }
-          }
-          JAVA
-          cat >src/main/resources/lightestlamp.surface-prototype.mixins.json <<'JSON'
-          {"required":true,"minVersion":"0.8","package":"dev.prefex.lightestlamp.mixin","compatibilityLevel":"JAVA_21","mixins":["LightSurfaceMixin"],"injectors":{"defaultRequire":1}}
-          JSON
-          cat >>src/main/templates/META-INF/neoforge.mods.toml <<'TOML'
-
-          [[mixins]]
-          config="lightestlamp.surface-prototype.mixins.json"
-          TOML
-          cp "$mixin_dir/LightSurfaceMixin.java" chunk-evidence/
-          git diff -- src/main/java/dev/prefex/lightestlamp/blocks/LightAirBlock.java src/main/templates/META-INF/neoforge.mods.toml >chunk-evidence/prototype.patch
-          bash ./gradlew --no-daemon build |& tee chunk-evidence/prototype-build.log
-          cp build/libs/lightestlamp-6.0.4.jar "$harness/run/mods/lightestlamp.jar"
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
+          candidate="$(find packaged-candidate -type f -name 'lightestlamp-6.0.4.jar' -print)"
+          test -f "$candidate"
+          sha256sum "$candidate" | tee chunk-evidence/candidate.sha256
+          cp "$candidate" "$harness/run/mods/lightestlamp.jar"
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_TRACE: active worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
@@ -559,21 +529,21 @@ jobs:
           grep -F 'LAMP_WATER_SHARE: neither refs=null managed=false plainWater=true source=true level=0' chunk-evidence/prototype.log
           mv "$harness/run/world" "$harness/fresh-prototype-world"
           mv "$harness/candidate-world" "$harness/run/world"
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
           grep -F 'LAMP_SURFACE_TRACE: legacy-reopen worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/migration.log
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/migration.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/migration.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/migration.log
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightAfterRemoval=true runServer |& tee chunk-evidence/reopened.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightPrototype=true -PlightAfterRemoval=true runServer |& tee chunk-evidence/reopened.log
           grep -F 'LAMP_PUBLISHED_RESTART: removed=true unrelatedLamp=true worldSurface=186' chunk-evidence/reopened.log
           mv "$harness/run/world" "$harness/migrated-world"
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightFairness=true runServer |& tee chunk-evidence/fairness.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightFairness=true runServer |& tee chunk-evidence/fairness.log
           grep -F 'LAMP_FAIR_RESULT: overlap=true finished=true' chunk-evidence/fairness.log
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: dedicated-boundary-control-evidence
+          name: packaged-lighting-evidence-${{ matrix.neo }}
           path: chunk-evidence
           retention-days: 7
           if-no-files-found: warn
