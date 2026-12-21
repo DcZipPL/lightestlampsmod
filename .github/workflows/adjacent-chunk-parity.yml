@@ -1,4 +1,4 @@
-name: Dedicated server shared water source regression
+name: Dedicated server lighting budget across dimensions
 on:
   push:
     branches:
@@ -47,6 +47,7 @@ jobs:
                       systemProperty 'lightestlamp.prototype', providers.gradleProperty('lightPrototype').orElse('false').get()
                       systemProperty 'lightestlamp.resume', providers.gradleProperty('lightResume').orElse('false').get()
                       systemProperty 'lightestlamp.afterRemoval', providers.gradleProperty('lightAfterRemoval').orElse('false').get()
+                      systemProperty 'lightestlamp.fairness', providers.gradleProperty('lightFairness').orElse('false').get()
                   }
               }
               mods {
@@ -80,6 +81,8 @@ jobs:
           import java.util.Map;
           import java.util.Set;
           import dev.prefex.lightestlamp.init.ModBlocks;
+          import dev.prefex.lightestlamp.Config;
+          import net.minecraft.world.level.Level;
           import dev.prefex.lightestlamp.lighting.LampLightManager;
           import net.minecraft.core.BlockPos;
           import net.minecraft.server.level.ServerLevel;
@@ -104,6 +107,9 @@ jobs:
               private static final int[][] FORCED = {{500,500}, {501,500}, {520,520}, {540,540}};
               private int tick, ready, placed;
               private int baselineSurface;
+              private static final BlockPos FAIR_LAMP = new BlockPos(11528, 200, 11528);
+              private int firstOverworld, firstEnd;
+              private boolean overlap;
               private static final BlockPos WATER = new BlockPos(8648, 200, 8648);
               private static final BlockPos WATER_A = WATER.west(3);
               private static final BlockPos WATER_B = WATER.east(3);
@@ -136,6 +142,10 @@ jobs:
               }
 
               private void tick(ServerTickEvent.Post event) {
+                  if (Boolean.getBoolean("lightestlamp.fairness")) {
+                      testFairness(event);
+                      return;
+                  }
                   ServerLevel level = event.getServer().overworld();
                   if (++tick == 1) {
                       for (int[] pos : FORCED) level.setChunkForced(pos[0], pos[1], true);
@@ -286,6 +296,66 @@ jobs:
                       surface(level, "after");
                       event.getServer().halt(false);
                   }
+              }
+
+              private void testFairness(ServerTickEvent.Post event) {
+                  var server = event.getServer();
+                  var ow = server.overworld();
+                  var end = java.util.Objects.requireNonNull(server.getLevel(Level.END));
+                  if (++tick == 1) {
+                      Config.LIGHT_TRAVERSAL_BUDGET.set(256);
+                      Config.LIGHT_MUTATION_BUDGET.set(16);
+                      if (Config.LIGHT_TRAVERSAL_BUDGET.get() != 256 || Config.LIGHT_MUTATION_BUDGET.get() != 16) {
+                          throw new IllegalStateException("Reduced budget was not applied");
+                      }
+                      ow.setChunkForced(720, 720, true);
+                      end.setChunkForced(720, 720, true);
+                  }
+                  if (placed == 0) {
+                      boolean full = ow.getChunkSource().getChunkNow(720,720) != null
+                              && end.getChunkSource().getChunkNow(720,720) != null;
+                      ready = full ? ready + 1 : 0;
+                      if (ready == 20) {
+                          for (var level : new ServerLevel[]{ow,end}) {
+                              if (!level.getBlockState(FAIR_LAMP).isAir()
+                                      || !level.setBlockAndUpdate(FAIR_LAMP, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState())) {
+                                  throw new IllegalStateException("Lamp not placed in " + level.dimension());
+                              }
+                          }
+                          placed = tick;
+                      } else if (tick >= 600) {
+                          throw new IllegalStateException("Overworld and End chunks did not become ready");
+                      }
+                      return;
+                  }
+                  int elapsed = tick - placed;
+                  int a = sourceCount(ow);
+                  int b = sourceCount(end);
+                  if (a > 0 && firstOverworld == 0) firstOverworld = elapsed;
+                  if (b > 0 && firstEnd == 0) firstEnd = elapsed;
+                  if (a > 0 && a < 178 && b > 0 && b < 178) overlap = true;
+                  if (elapsed % 30 == 0) {
+                      System.out.println("LAMP_FAIR_TRACE: tick=" + elapsed + " overworld=" + a + " end=" + b);
+                  }
+                  if (elapsed == 240) {
+                      boolean finalLights = a == 178 && b == 178
+                              && ow.getBrightness(LightLayer.BLOCK, FAIR_LAMP.east(3)) == 15
+                              && end.getBrightness(LightLayer.BLOCK, FAIR_LAMP.east(3)) == 15;
+                      System.out.println("LAMP_FAIR_RESULT: overlap=" + overlap + " finished=" + finalLights
+                              + " firstOverworld=" + firstOverworld + " firstEnd=" + firstEnd);
+                      server.halt(false);
+                  }
+              }
+
+              private static int sourceCount(ServerLevel level) {
+                  int count = 0;
+                  for (int dx = -5; dx <= 5; dx++) for (int dy = -3; dy <= 3; dy++) {
+                      for (int dz = -3; dz <= 3; dz++) {
+                          var p = FAIR_LAMP.offset(dx,dy,dz);
+                          if (level.hasChunkAt(p) && managed(level.getBlockState(p))) count++;
+                      }
+                  }
+                  return count;
               }
 
               private static void waterSnapshot(ServerLevel level, String stage) {
@@ -493,6 +563,9 @@ jobs:
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/migration.log
           timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightPrototype=true -PlightAfterRemoval=true runServer |& tee chunk-evidence/reopened.log
           grep -F 'LAMP_PUBLISHED_RESTART: removed=true unrelatedLamp=true worldSurface=186' chunk-evidence/reopened.log
+          mv "$harness/run/world" "$harness/migrated-world"
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=21.1.268 -PlightFairness=true runServer |& tee chunk-evidence/fairness.log
+          grep -F 'LAMP_FAIR_RESULT: overlap=true finished=true' chunk-evidence/fairness.log
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7
