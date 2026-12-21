@@ -4,18 +4,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 
 @SuppressWarnings({"NullableProblems", "deprecation"})
-public class LightAirBlock extends AirBlock
+public class LightAirBlock extends Block
 {
     public LightAirBlock()
     {
-        super(Block.Properties.ofFullCopy(Blocks.AIR));
+        super(Block.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));
     }
 
     @Override
@@ -24,8 +26,13 @@ public class LightAirBlock extends AirBlock
     }
 
     @Override
-    protected boolean isAir(BlockState state) {
-        return true;
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Shapes.empty();
     }
 
     @Override

@@ -50,3 +50,6 @@ type="optional"
 versionRange="[4.3.1,)"
 ordering="AFTER"
 side="BOTH"
+
+[[mixins]]
+config="lightestlamp.surface.mixins.json"
