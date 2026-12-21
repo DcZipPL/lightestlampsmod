@@ -338,6 +338,9 @@ jobs:
                       System.out.println("LAMP_FAIR_TRACE: tick=" + elapsed + " overworld=" + a + " end=" + b);
                   }
                   if (elapsed == 240) {
+                          System.out.println("LAMP_FAIR_MIDPOINT: overworld=" + a + " end=" + b);
+                      }
+                      if (elapsed == 480) {
                       boolean finalLights = a == 178 && b == 178
                               && ow.getBrightness(LightLayer.BLOCK, FAIR_LAMP.east(3)) == 15
                               && end.getBrightness(LightLayer.BLOCK, FAIR_LAMP.east(3)) == 15;
