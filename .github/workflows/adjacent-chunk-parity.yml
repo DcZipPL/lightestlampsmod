@@ -51,6 +51,8 @@ jobs:
           path: packaged-candidate
       - name: Migrate a published world and verify removal across a second restart
         shell: bash
+        env:
+          SMOKE_NEO: ${{ matrix.neo }}
         run: |
           set -euo pipefail
           harness="$(mktemp -d)"
@@ -509,14 +511,14 @@ jobs:
           assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == jar["hashes"]["sha512"] == "a66cf80569a794ce84992c09a29a6111c6d702d7bb712d7f73516b5f328f2f128e2906cebcce07e43c784b574d316f1988de2bf6c01723bf9f4e92e7d2ae8dbd"
           pathlib.Path(sys.argv[1]).write_bytes(content)
           PY
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} runServer |& tee chunk-evidence/candidate.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$SMOKE_NEO" runServer |& tee chunk-evidence/candidate.log
           grep -F 'LAMP_BOUNDARY_ANCHOR: recovered=true' chunk-evidence/candidate.log
           mv "$harness/run/world" "$harness/candidate-world"
           candidate="$(find packaged-candidate -type f -name 'lightestlamp-6.0.4.jar' -print)"
           test -f "$candidate"
           sha256sum "$candidate" | tee chunk-evidence/candidate.sha256
           cp "$candidate" "$harness/run/mods/lightestlamp.jar"
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$SMOKE_NEO" -PlightPrototype=true runServer |& tee chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/prototype.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/prototype.log
           grep -F 'LAMP_SURFACE_TRACE: active worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/prototype.log
@@ -529,15 +531,15 @@ jobs:
           grep -F 'LAMP_WATER_SHARE: neither refs=null managed=false plainWater=true source=true level=0' chunk-evidence/prototype.log
           mv "$harness/run/world" "$harness/fresh-prototype-world"
           mv "$harness/candidate-world" "$harness/run/world"
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$SMOKE_NEO" -PlightPrototype=true -PlightResume=true runServer |& tee chunk-evidence/migration.log
           grep -F 'LAMP_SURFACE_TRACE: legacy-reopen worldSurface=186 motionBlocking=186 rodAtSurface=true' chunk-evidence/migration.log
           grep -F 'LAMP_PROTOTYPE: placed=true level=15' chunk-evidence/migration.log
           grep -F 'LAMP_PROTOTYPE: removed=true level=0' chunk-evidence/migration.log
           grep -F 'LAMP_SURFACE_RESULT: unchanged=true' chunk-evidence/migration.log
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightPrototype=true -PlightAfterRemoval=true runServer |& tee chunk-evidence/reopened.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$SMOKE_NEO" -PlightPrototype=true -PlightAfterRemoval=true runServer |& tee chunk-evidence/reopened.log
           grep -F 'LAMP_PUBLISHED_RESTART: removed=true unrelatedLamp=true worldSurface=186' chunk-evidence/reopened.log
           mv "$harness/run/world" "$harness/migrated-world"
-          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo=${{ matrix.neo }} -PlightFairness=true runServer |& tee chunk-evidence/fairness.log
+          timeout 320 bash ./gradlew --no-daemon -p "$harness" -PsmokeNeo="$SMOKE_NEO" -PlightFairness=true runServer |& tee chunk-evidence/fairness.log
           grep -F 'LAMP_FAIR_RESULT: overlap=true finished=true' chunk-evidence/fairness.log
       - name: Upload diagnostics
         if: always()
