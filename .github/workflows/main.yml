@@ -181,14 +181,23 @@ jobs:
                       return;
                   }
                   // The only air inside the shell is three steps from the lamp: a source-spacing cell.
-                  var lamp = new BlockPos(1, 2, 2);
-                  var sealed = new BlockPos(4, 2, 2);
-                  var exposed = new BlockPos(2, 2, 4);
+                  // GameTest structures can be placed near ambient emitters. Test at a fixed
+                  // altitude in a disposable flat world, far above any terrain block light.
+                  var level = helper.getLevel();
+                  var lamp = new BlockPos(1000, 200, 1000);
+                  var sealed = lamp.offset(3, 0, 0);
+                  var exposed = lamp.offset(1, 0, 2);
+                  for (int cx = (lamp.getX() >> 4) - 1; cx <= (lamp.getX() >> 4) + 1; cx++) {
+                      for (int cz = (lamp.getZ() >> 4) - 1; cz <= (lamp.getZ() >> 4) + 1; cz++) {
+                          level.setChunkForced(cx, cz, true);
+                          level.getChunk(cx, cz);
+                      }
+                  }
                   for (int x = 3; x <= 5; x++) {
                       for (int y = 1; y <= 3; y++) {
                           for (int z = 1; z <= 3; z++) {
                               if (x != 4 || y != 2 || z != 2) {
-                                  helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                                  level.setBlockAndUpdate(lamp.offset(x - 1, y - 2, z - 2), Blocks.STONE.defaultBlockState());
                               }
                           }
                       }
@@ -200,31 +209,32 @@ jobs:
                   }
                   int[] exposedBaseline = {-1};
                   helper.runAfterDelay(40, () -> {
-                      exposedBaseline[0] = light(helper, exposed);
-                      helper.assertTrue(light(helper, sealed) == 0, "Sealed chamber was lit before placing a lamp");
-                      helper.setBlock(lamp, ModBlocks.OMEGA_LAMP.get());
+                      exposedBaseline[0] = level.getBrightness(LightLayer.BLOCK, exposed);
+                      helper.assertTrue(exposedBaseline[0] == 0, "Isolated exposed fixture was lit before placing a lamp");
+                      helper.assertTrue(level.getBrightness(LightLayer.BLOCK, sealed) == 0, "Sealed chamber was lit before placing a lamp");
+                      level.setBlockAndUpdate(lamp, ModBlocks.OMEGA_LAMP.get().defaultBlockState());
                   });
                   helper.runAfterDelay(180, () -> {
-                      helper.assertTrue(light(helper, exposed) > exposedBaseline[0],
+                      helper.assertTrue(level.getBrightness(LightLayer.BLOCK, exposed) > exposedBaseline[0],
                               "Omega lamp did not raise exposed block light above the pre-lamp baseline");
-                      helper.assertTrue(light(helper, sealed) == 0, "Normal Omega lamp lit sealed Air");
-                      helper.setBlock(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get());
+                      helper.assertTrue(level.getBrightness(LightLayer.BLOCK, sealed) == 0, "Normal Omega lamp lit sealed Air");
+                      level.setBlockAndUpdate(lamp, ModBlocks.LUMINANT_OMEGA_LAMP.get().defaultBlockState());
                   });
                   helper.runAfterDelay(300, () -> {
-                      helper.assertTrue(helper.getBlockState(sealed).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
+                      helper.assertTrue(level.getBlockState(sealed).is(ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()),
                           "Luminant Omega did not place a light source in the sealed chamber");
-                      helper.assertTrue(light(helper, sealed) > 0, "Luminant Omega lamp did not light sealed Air");
-                      helper.setBlock(lamp, Blocks.AIR);
+                      helper.assertTrue(level.getBrightness(LightLayer.BLOCK, sealed) > 0, "Luminant Omega lamp did not light sealed Air");
+                      level.setBlockAndUpdate(lamp, Blocks.AIR.defaultBlockState());
                   });
                   helper.runAfterDelay(450, () -> {
                       helper.succeedWhen(() -> {
-                          helper.assertTrue(helper.getBlockState(lamp).isAir(), "Lamp position is not air after removal");
-                          helper.assertTrue(helper.getBlockState(sealed).isAir(), "Hidden source remained in the chamber");
-                          helper.assertTrue(light(helper, sealed) == 0, "Block light remained inside after lamp removal");
-                          int exposedAfter = light(helper, exposed);
+                          helper.assertTrue(level.getBlockState(lamp).is(Blocks.AIR), "Lamp position is not air after removal");
+                          helper.assertTrue(level.getBlockState(sealed).is(Blocks.AIR), "Hidden source remained in the chamber");
+                          helper.assertTrue(level.getBrightness(LightLayer.BLOCK, sealed) == 0, "Block light remained inside after lamp removal");
+                          int exposedAfter = level.getBrightness(LightLayer.BLOCK, exposed);
                           helper.assertTrue(exposedAfter == exposedBaseline[0],
                                   "Exposed block light after removal was " + exposedAfter + ", expected baseline " + exposedBaseline[0]
-                                          + "; block: " + helper.getBlockState(exposed));
+                                          + "; block: " + level.getBlockState(exposed));
                       });
                   });
               }
