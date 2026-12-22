@@ -232,16 +232,7 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
         if(Config.ENERGY_MODE.get() != Config.EnergyModes.passive_only) {
             if (mouseX - marginHorizontal >= 25 && mouseX - marginHorizontal <= 36) {
                 if (mouseY - marginVertical >= 9 && mouseY - marginVertical <= 20) {
-                    if (sc.data.get(4) >= ((Config.ENERGY_MODE.get() == Config.EnergyModes.no_overclocking_with_passive
-                            || Config.ENERGY_MODE.get() == Config.EnergyModes.no_overclocking)
-                            ? (Config.ENERGY_MODE.get() == Config.EnergyModes.passive_only) ? 0 : 1 : 2)) {
-                        sc.data.set(4, (Config.ENERGY_MODE.get() == Config.EnergyModes.energy_only
-                                        || Config.ENERGY_MODE.get() == Config.EnergyModes.no_overclocking)
-                                ? 1 : 0
-                        );
-                    } else {
-                        sc.data.set(4, sc.data.get(4) + 1);
-                    }
+                    sc.data.set(4, Config.ENERGY_MODE.get().next(sc.data.get(4)));
                     PacketDistributor.sendToServer(new PacketButtonModeControl(sc.getBlockPos(), sc.data.get(4)));
                 }
             }

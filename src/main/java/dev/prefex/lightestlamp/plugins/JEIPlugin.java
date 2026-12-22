@@ -2,7 +2,6 @@ package dev.prefex.lightestlamp.plugins;
 
 import dev.prefex.lightestlamp.Util;
 import dev.prefex.lightestlamp.init.ModBlocks;
-import dev.prefex.lightestlamp.init.ModItems;
 import dev.prefex.lightestlamp.init.ModMiscs;
 import dev.prefex.lightestlamp.machine.gascentrifuge.GasCentrifugeRecipe;
 import mezz.jei.api.IModPlugin;
@@ -15,8 +14,8 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
-import java.util.Collection;
 import java.util.List;
 
 @JeiPlugin
@@ -24,19 +23,19 @@ public class JEIPlugin implements IModPlugin
 {
     public static final String GAS_CENTRIFUGE = "glowstone_centrifuge";
 
-    public static final RecipeType<GasCentrifugeRecipe> JEI_RECIPE = RecipeType.create(
+    public static final RecipeType<GasCentrifugeJeiRecipe> JEI_RECIPE = RecipeType.create(
             ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_TYPE.getId().getNamespace(),
             ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_TYPE.getId().getPath(),
-            GasCentrifugeRecipe.class
+            GasCentrifugeJeiRecipe.class
     );
 
     @Override
     public void registerRecipes(IRecipeRegistration reg)
     {
-        List<GasCentrifugeRecipe> recipes = Minecraft.getInstance().level.getRecipeManager()
+        List<GasCentrifugeJeiRecipe> recipes = Minecraft.getInstance().level.getRecipeManager()
                 .getAllRecipesFor(ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_TYPE.get())
                 .stream()
-                .map(net.minecraft.world.item.crafting.RecipeHolder::value)
+                .map(GasCentrifugeJeiRecipe::fromHolder)
                 .toList();
 
         reg.addRecipes(
@@ -57,5 +56,11 @@ public class JEIPlugin implements IModPlugin
     @Override
     public ResourceLocation getPluginUid() {
         return ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, GAS_CENTRIFUGE);
+    }
+
+    public record GasCentrifugeJeiRecipe(ResourceLocation id, GasCentrifugeRecipe recipe) {
+        static GasCentrifugeJeiRecipe fromHolder(RecipeHolder<GasCentrifugeRecipe> holder) {
+            return new GasCentrifugeJeiRecipe(holder.id(), holder.value());
+        }
     }
 }

@@ -16,12 +16,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-import static dev.prefex.lightestlamp.plugins.JEIPlugin.GAS_CENTRIFUGE;
+import dev.prefex.lightestlamp.plugins.JEIPlugin.GasCentrifugeJeiRecipe;
 import static dev.prefex.lightestlamp.plugins.JEIPlugin.JEI_RECIPE;
 
-public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IRecipeCategory<GasCentrifugeRecipe> {
+public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IRecipeCategory<GasCentrifugeJeiRecipe> {
 
     @Override
     public @NotNull Component getTitle() {
@@ -39,14 +38,15 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
     }
 
     @Override
-    public void createRecipeExtras(IRecipeExtrasBuilder builder, GasCentrifugeRecipe recipe, IFocusGroup focuses) {
+    public void createRecipeExtras(IRecipeExtrasBuilder builder, GasCentrifugeJeiRecipe view, IFocusGroup focuses) {
         builder.addDrawable(guiHelper.createDrawable(
                 ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png"),
                 8, 8, 142, 70), 0, 0);
     }
 
     @Override
-    public void setRecipe(IRecipeLayoutBuilder builder, GasCentrifugeRecipe recipe, IFocusGroup focuses) {
+    public void setRecipe(IRecipeLayoutBuilder builder, GasCentrifugeJeiRecipe view, IFocusGroup focuses) {
+        GasCentrifugeRecipe recipe = view.recipe();
         builder.addSlot(RecipeIngredientRole.CATALYST, 8, 27).addIngredients(recipe.filter());
         builder.addSlot(RecipeIngredientRole.INPUT, 33, 27).addIngredients(recipe.input());
         builder.addSlot(RecipeIngredientRole.OUTPUT, 91, 11).addIngredient(VanillaTypes.ITEM_STACK,recipe.output().get(0));
@@ -61,20 +61,12 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
     }
 
     @Override
-    public @NotNull ResourceLocation getRegistryName(GasCentrifugeRecipe recipe) {
-        return ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, GAS_CENTRIFUGE);
+    public @NotNull ResourceLocation getRegistryName(GasCentrifugeJeiRecipe view) {
+        return view.id();
     }
 
-    /*
-    // TODO: Remove this when you can skip this
-    @SuppressWarnings("removal")
     @Override
-    public Class<? extends GasCentrifugeRecipe> getRecipeClass() {
-        return GasCentrifugeRecipe.class;
-    }*/
-
-    @Override
-    public RecipeType<GasCentrifugeRecipe> getRecipeType() {
+    public RecipeType<GasCentrifugeJeiRecipe> getRecipeType() {
         return JEI_RECIPE;
     }
 }

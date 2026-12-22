@@ -60,7 +60,6 @@
   "item.lightestlamp.neon_centrifuge_filter": "离心机过滤器",
   "item.lightestlamp.argon_centrifuge_filter": "离心机过滤器",
   "item.lightestlamp.krypton_centrifuge_filter": "离心机过滤器",
-  "item.lightestlamp.bromine_centrifuge_filter": "离心机过滤器",
   "item.lightestlamp.xenon_centrifuge_filter": "离心机过滤器",
   "item.lightestlamp.radon_centrifuge_filter": "离心机过滤器",
 
@@ -133,7 +132,6 @@
   "tooltip.lightestlamp.krypton_filter": "氪",
   "tooltip.lightestlamp.xenon_filter": "氙",
   "tooltip.lightestlamp.radon_filter": "氡",
-  "tooltip.lightestlamp.bromine_filter": "溴 & 硼",
   "tooltip.lightestlamp.chemlib.detected": "请将这个物品在工作台中转换成chemlib的物品.",
   "tooltip.lightestlamp.lamp.wip": "[ 半成品 ]",
   "tooltip.lightestlamp.book.link": "明亮灯具百科：https://github.com/DcZipPL/lightestlampsmod/wiki",
@@ -160,9 +158,7 @@
  
   "effect.lightestlamp.bromine_poison": "溴中毒",
  
-  "death.attack.bromine": "%s 被溴毒死",
  
-  "fluid.lightestlamp.bromine_fluid": "溴",
 
-  "itemGroup.lamps": "灯具"
+  "item_group.lightestlamp.llamps": "灯具"
 }

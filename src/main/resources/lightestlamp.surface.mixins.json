@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.prefex.lightestlamp.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LightSurfaceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -59,7 +59,7 @@ public final class LampLightManager {
     }
 
     public static void reconcileChunk(ServerLevel level, ChunkPos chunkPos) {
-        levelState(level).chunksToReconcile.add(chunkPos.toLong());
+        levelState(level).reconcileChunk(chunkPos);
     }
 
     public static void unloadChunk(ServerLevel level, ChunkPos chunkPos) {
@@ -160,6 +160,34 @@ public final class LampLightManager {
                         BlockPos ownerPos = BlockPos.of(owner);
                         if (profile != null && ownerPos.distManhattan(changed) <= profile.extension()) {
                             schedule(owner, debounce);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void reconcileChunk(ChunkPos chunkPos) {
+            chunksToReconcile.add(chunkPos.toLong());
+            int minX = chunkPos.getMinBlockX();
+            int maxX = chunkPos.getMaxBlockX();
+            int minZ = chunkPos.getMinBlockZ();
+            int maxZ = chunkPos.getMaxBlockZ();
+            for (int x = chunkPos.x - 1; x <= chunkPos.x + 1; x++) {
+                for (int z = chunkPos.z - 1; z <= chunkPos.z + 1; z++) {
+                    Set<Long> owners = ownersByChunk.get(ChunkPos.asLong(x, z));
+                    if (owners == null) {
+                        continue;
+                    }
+                    for (long owner : owners) {
+                        LampProfile profile = activeProfiles.get(owner);
+                        if (profile == null) {
+                            continue;
+                        }
+                        BlockPos pos = BlockPos.of(owner);
+                        int dx = Math.max(0, Math.max(minX - pos.getX(), pos.getX() - maxX));
+                        int dz = Math.max(0, Math.max(minZ - pos.getZ(), pos.getZ() - maxZ));
+                        if (dx + dz <= profile.extension()) {
+                            schedule(owner, 0);
                         }
                     }
                 }
@@ -427,6 +455,9 @@ public final class LampLightManager {
                     Node node = open.removeFirst();
                     used++;
                     BlockPos pos = BlockPos.of(node.pos);
+                    if (!level.hasChunkAt(pos)) {
+                        continue;
+                    }
                     if (profile.shouldPlaceSourceAt(node.distance)
                             && isSourceMedium(level.getBlockState(pos), profile.medium() == LampProfile.Medium.UNDERWATER)) {
                         targets.add(node.pos);
