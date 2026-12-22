@@ -23,8 +23,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 48328563909
-          artifact-ids: 16296883518
+          run-id: 50825710702
+          artifact-ids: 17449046564
           merge-multiple: true
           path: ${{ runner.temp }}/lightest-client/candidate-download
       - name: Set up the exact baseline profile
@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/lightest-client/evidence"
           cd "${RUNNER_TEMP}/lightest-client"
-          echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  candidate-download/lightestlamp-6.0.4.jar' | sha256sum -c
+          echo '114e06185648af473cd7c9ccbdbda300f5bc260062ff0d7c7d63e74c22bec8a9  candidate-download/lightestlamp-6.0.4.jar' | sha256sum -c
           curl -fsSL --retry 3 --max-time 120 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
           echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
           python3 - <<'PY'

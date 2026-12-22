@@ -32,8 +32,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 48328563909
-          artifact-ids: 16296883518
+          run-id: 50825710702
+          artifact-ids: 17449046564
           merge-multiple: true
           path: ${{ runner.temp }}/policy-fixture/candidate
       - name: Install pinned local server and graphical client tooling
@@ -46,7 +46,7 @@ jobs:
           cd "$RUNNER_TEMP/policy-fixture"
           if [[ "$MOD" == candidate ]]; then
             cp candidate/lightestlamp-6.0.4.jar lightest.jar
-            echo '9a3438c8baec54a960cbd7670c86c2e5b7a5d27f1e2e326ecca2300f656eccf1  lightest.jar' | sha256sum -c
+            echo '114e06185648af473cd7c9ccbdbda300f5bc260062ff0d7c7d63e74c22bec8a9  lightest.jar' | sha256sum -c
           else
             python3 - <<'PY'
           import hashlib, json, pathlib, urllib.parse, urllib.request
