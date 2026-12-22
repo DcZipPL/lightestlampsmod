@@ -1,0 +1,83 @@
+name: Publish verified Lightest Lamps 6.0.4 to GitHub
+on:
+  push:
+    branches:
+      - maintenance/github-release-6.0.4
+    paths:
+      - .github/workflows/github-release-6.0.4.yml
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: DcZipPL/lightestlampsmod
+      RELEASE_TAG: v6.0.4
+      TESTED_HEAD: d0417c84aab68bbcc3ab9d8e820107fc361c72b3
+      MERGED_SOURCE: c0bbb847e35e268f9ed21ca9de1f4e706fd179b2
+      EXPECTED_SHA256: 114e06185648af473cd7c9ccbdbda300f5bc260062ff0d7c7d63e74c22bec8a9
+    steps:
+      - name: Verify the exact merged source and completed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          gh api "repos/$GH_REPO/pulls/24" | jq -e --arg head "$TESTED_HEAD" --arg merged "$MERGED_SOURCE" '.merged == true and .head.sha == $head and .merge_commit_sha == $merged'
+          test "$(gh api "repos/$GH_REPO/git/commits/$TESTED_HEAD" --jq .tree.sha)" = "$(gh api "repos/$GH_REPO/git/commits/$MERGED_SOURCE" --jq .tree.sha)"
+          for id in 51068641529 51068656947; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg head "$TESTED_HEAD" '.head_sha == $head and .status == "completed" and .conclusion == "success"'
+          done
+          for id in 50826020928 51068675320 51068675296; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e '.status == "completed" and .conclusion == "success"'
+          done
+          gh api "repos/$GH_REPO/actions/artifacts/17551078717" | jq -e --arg head "$TESTED_HEAD" '.expired == false and .workflow_run.head_sha == $head and .digest == "sha256:d56225e1adb91731b487bb22686621ad7000886d4c7303d3de1816f2ae2e3bab"'
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" | jq -e --arg ref "refs/tags/$RELEASE_TAG" 'all(.[]; .ref != $ref)'
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+      - name: Download the exact verified package
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51068641529
+          artifact-ids: 17551078717
+          merge-multiple: true
+          path: release
+      - name: Publish only to GitHub Releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          test -f lightestlamp-6.0.4.jar
+          printf '%s  %s\n' "$EXPECTED_SHA256" lightestlamp-6.0.4.jar | tee SHA256SUMS.txt | sha256sum --check
+          unzip -p lightestlamp-6.0.4.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[21.1.248,)"'
+          cat > notes.md <<'NOTES'
+          ## Lightest Lamps 6.0.4 — Minecraft 1.21.1 (NeoForge)
+
+          Built against NeoForge **21.1.268**, with minimum supported NeoForge **21.1.248**. Java 21.
+
+          ### Changes
+          - Fixed extended-range lighting failing to populate completely empty adjacent chunk sections. Managed lights remain invisible, collisionless and replaceable.
+          - Preserved surface heightmap behavior so managed light does not interfere with the lightning rod's surface eligibility.
+          - Preserved lamp cleanup, overlapping underwater light sources, chunk availability recovery, and per-dimension lighting work.
+          - Reconciled the 6.0.3 released functionality for Glowstone Centrifuge operating modes, power intake, JEI recipe identities, Jungle Lantern crop growth, Excavated Variants resources and translation keys.
+          - Restored Linux and Windows CI and packaged-JAR regression tests.
+
+          ### Verification
+          [Build and packaged game tests](https://github.com/DcZipPL/lightestlampsmod/actions/runs/51068641529) and [boundary and world migration tests](https://github.com/DcZipPL/lightestlampsmod/actions/runs/50826020928) passed on NeoForge 21.1.248, 21.1.266 and 21.1.268. The released JAR is byte-identical to the package used for the latter tests. [JEI bookmarks](https://github.com/DcZipPL/lightestlampsmod/actions/runs/51068675320) and [dedicated client policy](https://github.com/DcZipPL/lightestlampsmod/actions/runs/51068675296) also passed. Migration was checked from the published 6.0.3 JAR through two restarts; this is not a full modpack certification. Back up existing worlds before upgrading.
+
+          SHA-256: `114e06185648af473cd7c9ccbdbda300f5bc260062ff0d7c7d63e74c22bec8a9`
+
+          Source changes: [PR #24](https://github.com/DcZipPL/lightestlampsmod/pull/24).
+          NOTES
+          gh release create "$RELEASE_TAG" lightestlamp-6.0.4.jar SHA256SUMS.txt --repo "$GH_REPO" --target "$MERGED_SOURCE" --title "Lightest Lamps 6.0.4 (Minecraft 1.21.1)" --notes-file notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isDraft,assets
