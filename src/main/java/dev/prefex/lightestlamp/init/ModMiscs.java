@@ -43,7 +43,7 @@ public class ModMiscs
             RECIPE_TYPES.register("glowstone_centrifuge", () -> new RecipeType<>() {});
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<GasCentrifugeRecipe>> GLOWSTONE_CENTRIFUGE_RECIPE_SERIALIZER =
-            RECIPE_SERIALIZERS.register("glowstone_centrifuge", GasCentrifugeRecipe.Serializer::new);
+            RECIPE_SERIALIZERS.register("glowstone_centrifuge", GasCentrifugeRecipe.Serializer::create);
 
     // --- CREATIVE TABS --- //
 

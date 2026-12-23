@@ -21,7 +21,7 @@ public class OmegaChunkCleanerBlockEntity extends BlockEntity
     }
 
     public static <T extends BlockEntity> void tick(Level pLevel, BlockPos pPos, BlockState pState, BlockEntity pBlockEntity) {
-        if (pLevel.isClientSide) return;
+        if (pLevel.isClientSide()) return;
 
         OmegaChunkCleanerBlockEntity blockEntity = (OmegaChunkCleanerBlockEntity) pBlockEntity;
 

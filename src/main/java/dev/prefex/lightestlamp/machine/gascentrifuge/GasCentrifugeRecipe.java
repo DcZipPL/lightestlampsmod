@@ -3,7 +3,6 @@ package dev.prefex.lightestlamp.machine.gascentrifuge;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.prefex.lightestlamp.init.ModMiscs;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
@@ -12,6 +11,9 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.PlacementInfo;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeBookCategories;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
@@ -30,7 +32,7 @@ public record GasCentrifugeRecipe(
     }
 
     @Override
-    public ItemStack assemble(Input input, HolderLookup.Provider registries) {
+    public ItemStack assemble(Input input) {
         return first.copy();
     }
 
@@ -43,22 +45,27 @@ public record GasCentrifugeRecipe(
     }
 
     @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return true;
-    }
+    public boolean isSpecial() { return true; }
 
     @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return first.copy();
-    }
+    public boolean showNotification() { return false; }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public String group() { return ""; }
+
+    @Override
+    public PlacementInfo placementInfo() { return PlacementInfo.NOT_PLACEABLE; }
+
+    @Override
+    public RecipeBookCategory recipeBookCategory() { return RecipeBookCategories.FURNACE_MISC; }
+
+    @Override
+    public RecipeSerializer<GasCentrifugeRecipe> getSerializer() {
         return ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_SERIALIZER.get();
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<GasCentrifugeRecipe> getType() {
         return ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_TYPE.get();
     }
 
@@ -78,10 +85,10 @@ public record GasCentrifugeRecipe(
         }
     }
 
-    public static final class Serializer implements RecipeSerializer<GasCentrifugeRecipe> {
+    public static final class Serializer {
         private static final MapCodec<GasCentrifugeRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                Ingredient.CODEC_NONEMPTY.fieldOf("filter").forGetter(GasCentrifugeRecipe::filter),
-                Ingredient.CODEC_NONEMPTY.fieldOf("input").forGetter(GasCentrifugeRecipe::input),
+                Ingredient.CODEC.fieldOf("filter").forGetter(GasCentrifugeRecipe::filter),
+                Ingredient.CODEC.fieldOf("input").forGetter(GasCentrifugeRecipe::input),
                 ItemStack.OPTIONAL_CODEC.optionalFieldOf("first", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::first),
                 ItemStack.OPTIONAL_CODEC.optionalFieldOf("second", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::second),
                 ItemStack.OPTIONAL_CODEC.optionalFieldOf("third", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::third),
@@ -98,14 +105,8 @@ public record GasCentrifugeRecipe(
                 GasCentrifugeRecipe::new
         );
 
-        @Override
-        public MapCodec<GasCentrifugeRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, GasCentrifugeRecipe> streamCodec() {
-            return STREAM_CODEC;
+        public static RecipeSerializer<GasCentrifugeRecipe> create() {
+            return new RecipeSerializer<>(CODEC, STREAM_CODEC);
         }
     }
 }

@@ -1,38 +1,35 @@
 package dev.prefex.lightestlamp.util;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
-import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
-public class CustomEnergyStorage extends EnergyStorage implements INBTSerializable<Tag> {
-
+/** The machine saves energy separately under its historical Power key. */
+public class CustomEnergyStorage extends SimpleEnergyHandler {
     public CustomEnergyStorage(int capacity, int maxTransfer) {
         super(capacity, maxTransfer);
     }
 
-    public void changeTransferRate(int tr){
-        maxReceive = tr;
+    public void changeTransferRate(int tr) {
+        // Overclock changes insertion only, not extraction.
+        maxInsert = tr;
     }
 
-    public void setEnergy(int energy) {
-        this.energy = Math.clamp(energy, 0, capacity);
+    public int getEnergyStored() {
+        return energy;
     }
 
-    public void addEnergy(int energy) {
-        setEnergy(this.energy + energy);
+    public void setEnergy(int amount) {
+        set(Math.clamp(amount, 0, capacity));
     }
 
-    @Override
-    public CompoundTag serializeNBT(HolderLookup.Provider provider) {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt("energy", getEnergyStored());
-        return tag;
+    public void addEnergy(int amount) {
+        set((int) Math.clamp((long) energy + amount, 0L, (long) capacity));
     }
 
-    @Override // TODO: It works?
-    public void deserializeNBT(HolderLookup.Provider provider, Tag nbt) {
-        setEnergy(((CompoundTag)nbt).getInt("energy"));
+    public void consumeEnergy(int amount) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            extract(amount, transaction);
+            transaction.commit();
+        }
     }
 }

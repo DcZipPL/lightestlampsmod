@@ -39,9 +39,9 @@ public class Main
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.CENTRIFUGE_BE.get(),
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CENTRIFUGE_BE.get(),
                 (blockEntity, side) -> blockEntity.getItemHandler(side));
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.CENTRIFUGE_BE.get(),
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.CENTRIFUGE_BE.get(),
                 (blockEntity, side) -> blockEntity.getEnergyStorage());
     }
 

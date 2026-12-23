@@ -8,10 +8,7 @@ import dev.prefex.lightestlamp.init.ModItems;
 import dev.prefex.lightestlamp.init.ModMiscs;
 import dev.prefex.lightestlamp.items.FilterItem;
 import dev.prefex.lightestlamp.util.CustomEnergyStorage;
-import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.*;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
@@ -19,7 +16,7 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.StackedContents;
+import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.StackedContentsCompatible;
@@ -37,15 +34,24 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.Tags;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.level.ServerLevel;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.Map;
 
-@MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer, StackedContentsCompatible
 {
@@ -108,10 +114,15 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 	private int cookTimeTotal;
 	private int redstoneMode;
 	private int liquidMode;
-	private final CustomEnergyStorage energyStorage = new CustomEnergyStorage(1600 * magic, MAX_IN);
-	private final SidedInvWrapper inputHandler = new SidedInvWrapper(this, Direction.UP);
-	private final SidedInvWrapper outputHandler = new SidedInvWrapper(this, Direction.DOWN);
-	private final SidedInvWrapper sideHandler = new SidedInvWrapper(this, Direction.NORTH);
+	private final CustomEnergyStorage energyStorage = new CustomEnergyStorage(1600 * magic, MAX_IN) {
+        @Override
+        protected void onEnergyChanged(int previousAmount) {
+            if (level instanceof ServerLevel) setChanged();
+        }
+    };
+	private final ResourceHandler<ItemResource> inputHandler = new WorldlyContainerWrapper(this, Direction.UP);
+	private final ResourceHandler<ItemResource> outputHandler = new WorldlyContainerWrapper(this, Direction.DOWN);
+	private final ResourceHandler<ItemResource> sideHandler = new WorldlyContainerWrapper(this, Direction.NORTH);
 	public final ContainerData furnaceData = new ContainerData() {
 		@Override
 		public int get(int index) {
@@ -172,7 +183,7 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		return this.energyStorage;
 	}
 
-	public IItemHandler getItemHandler(@Nullable Direction side) {
+	public ResourceHandler<ItemResource> getItemHandler(@Nullable Direction side) {
 		if (side == Direction.UP) {
 			return inputHandler;
 		}
@@ -231,48 +242,52 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		return this.burnTime > 0;
 	}
 
-	@Override
-	protected void saveAdditional(@NotNull CompoundTag pTag, HolderLookup.Provider registries) {
-		super.saveAdditional(pTag, registries);
-		saveInternal(pTag, registries);
-	}
+    @Override
+    protected void saveAdditional(@NotNull ValueOutput output) {
+        super.saveAdditional(output);
+        if (customName != null) {
+            output.store("CustomName", ComponentSerialization.CODEC, customName);
+            output.putBoolean("CustomNameCodec", true);
+        }
+        output.putInt("BurnTime", burnTime);
+        output.putInt("CookTime", cookTime);
+        output.putInt("CookTimeTotal", cookTimeTotal);
+        output.putInt("RedstoneMode", redstoneMode);
+        output.putInt("OperatingMode", liquidMode);
+        output.putInt("Power", energyStorage.getEnergyStored());
+        ContainerHelper.saveAllItems(output, items);
+    }
 
-	private void saveInternal(CompoundTag pTag, HolderLookup.Provider registries){
-		if (customName != null) {
-			pTag.putString("CustomName", Component.Serializer.toJson(customName, registries));
-		}
-		pTag.putInt("BurnTime", this.burnTime);
-		pTag.putInt("CookTime", this.cookTime);
-		pTag.putInt("CookTimeTotal", this.cookTimeTotal);
-		pTag.putInt("RedstoneMode", this.redstoneMode);
-		pTag.putInt("OperatingMode", this.liquidMode);
-		pTag.putInt("Power",this.getEnergyStorage().getEnergyStored());
-		ContainerHelper.saveAllItems(pTag, this.items, registries);
-	}
-
-	@Override
-	protected void loadAdditional(@NotNull CompoundTag pTag, HolderLookup.Provider registries) {
-		super.loadAdditional(pTag, registries);
-		loadInternal(pTag, registries);
-	}
-
-	private void loadInternal(CompoundTag nbt, HolderLookup.Provider registries) {
-		customName = nbt.contains("CustomName", Tag.TAG_STRING)
-				? BlockEntity.parseCustomNameSafe(nbt.getString("CustomName"), registries)
-				: null;
-		this.items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-		ContainerHelper.loadAllItems(nbt, this.items, registries);
-		this.burnTime = nbt.getInt("BurnTime");
-		this.cookTime = nbt.getInt("CookTime");
-		this.cookTimeTotal = nbt.getInt("CookTimeTotal");
-		this.getEnergyStorage().setEnergy(nbt.getInt("Power"));
-		this.redstoneMode = nbt.getInt("RedstoneMode");
-		setLiquidMode(nbt.contains("OperatingMode", Tag.TAG_INT)
-				? nbt.getInt("OperatingMode") : nbt.getInt("LiquidMode"));
-	}
+    @Override
+    protected void loadAdditional(@NotNull ValueInput input) {
+        super.loadAdditional(input);
+        // Existing mod saves used a JSON string; custom block entities may not be
+        // visited by vanilla's custom-name data fixer.
+        customName = input.getBooleanOr("CustomNameCodec", false)
+                ? input.read("CustomName", ComponentSerialization.CODEC).orElse(null)
+                : input.getString("CustomName")
+                .map(raw -> {
+                    try {
+                        return ComponentSerialization.CODEC.parse(
+                                RegistryOps.create(JsonOps.INSTANCE, input.lookup()),
+                                JsonParser.parseString(raw)).result().orElseGet(() -> Component.literal(raw));
+                    } catch (RuntimeException ignored) {
+                        return Component.literal(raw);
+                    }
+                })
+                .orElseGet(() -> input.read("CustomName", ComponentSerialization.CODEC).orElse(null));
+        items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input, items);
+        burnTime = input.getIntOr("BurnTime", 0);
+        cookTime = input.getIntOr("CookTime", 0);
+        cookTimeTotal = input.getIntOr("CookTimeTotal", 0);
+        energyStorage.setEnergy(input.getIntOr("Power", 0));
+        redstoneMode = input.getIntOr("RedstoneMode", 0);
+        setLiquidMode(input.getIntOr("OperatingMode", input.getIntOr("LiquidMode", 0)));
+    }
 
 	public static <T extends BlockEntity> void tick(Level pLevel, BlockPos pPos, BlockState pState, T pBlockEntity) {
-		if (pLevel.isClientSide || !(pBlockEntity instanceof GasCentrifugeBlockEntity blockEntity)) {
+		if (!(pLevel instanceof ServerLevel serverLevel) || !(pBlockEntity instanceof GasCentrifugeBlockEntity blockEntity)) {
 			return;
 		}
 		int mode = blockEntity.getLiquidMode();
@@ -286,7 +301,7 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		ItemStack filter = blockEntity.items.get(0);
 		ItemStack fuel = blockEntity.items.get(1);
 		GasCentrifugeRecipe recipe = filter.isEmpty() || fuel.isEmpty() ? null : blockEntity.recipeCheck
-				.getRecipeFor(new GasCentrifugeRecipe.Input(filter, fuel), pLevel)
+				.getRecipeFor(new GasCentrifugeRecipe.Input(filter, fuel), serverLevel)
 				.map(RecipeHolder::value)
 				.orElse(null);
 		ItemStack[] outputs = recipe == null ? null : recipe.assemble();
@@ -300,7 +315,7 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 		if (blockEntity.isBurning() && canSmelt) {
 			--blockEntity.burnTime;
 			if (blockEntity.getEnergyStorage().getEnergyStored() > 0&&blockEntity.furnaceData.get(4)!=0){
-				blockEntity.getEnergyStorage().extractEnergy((int) (80 * (blockEntity.furnaceData.get(4)==2 ? 1.6f : 1f)),false);
+				blockEntity.getEnergyStorage().consumeEnergy((int) (80 * (blockEntity.furnaceData.get(4)==2 ? 1.6f : 1f)));
 			}
 		}
 
@@ -314,13 +329,14 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 					// Use items
 					if (blockEntity.isBurning()) {
 						flag1 = true;
-						if (itemstack.hasCraftingRemainingItem())
-							blockEntity.items.set(1, itemstack.getCraftingRemainingItem());
+						var remainder = itemstack.getItem().getCraftingRemainder(itemstack);
+						if (remainder != null)
+							blockEntity.items.set(1, remainder.create());
 						else
 						if (!itemstack.isEmpty()) {
 							itemstack.shrink(1);
 							if (itemstack.isEmpty()) {
-								blockEntity.items.set(1, itemstack.getCraftingRemainingItem());
+								blockEntity.items.set(1, ItemStack.EMPTY);
 							}
 						}
 					}
@@ -535,6 +551,40 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 
 	}
 
+    // NeoForge's transactional sided wrapper restores item stacks on rollback.
+    // Keep recipe progress in the same transaction instead of resetting it on a probe.
+    private final SnapshotJournal<int[]> progressJournal = new SnapshotJournal<>() {
+        @Override
+        protected int[] createSnapshot() {
+            return new int[]{cookTime, cookTimeTotal};
+        }
+
+        @Override
+        protected void revertToSnapshot(int[] snapshot) {
+            cookTime = snapshot[0];
+            cookTimeTotal = snapshot[1];
+        }
+    };
+
+    @Override
+    public void setItem(int slot, ItemStack stack, boolean insideTransaction) {
+        if (!insideTransaction) {
+            setItem(slot, stack);
+            return;
+        }
+        items.set(slot, stack);
+    }
+
+    @Override
+    public void onTransfer(int slot, int amountChange, TransactionContext transaction) {
+        if (slot == 0 && (items.get(0).isEmpty()
+                || (amountChange > 0 && items.get(0).getCount() == amountChange))) {
+            progressJournal.updateSnapshots(transaction);
+            cookTimeTotal = getCookTimeTotal();
+            cookTime = 0;
+        }
+    }
+
 	/**
 	 * Don't rename this method to canInteractWith due to conflicts with Container
 	 */
@@ -566,7 +616,7 @@ public class GasCentrifugeBlockEntity extends BaseContainerBlockEntity implement
 	}
 
 	@Override
-	public void fillStackedContents(StackedContents pHelper) {
+	public void fillStackedContents(StackedItemContents pHelper) {
 		for(ItemStack itemstack : this.items) {
 			pHelper.accountStack(itemstack);
 		}

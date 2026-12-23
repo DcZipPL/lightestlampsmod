@@ -2,7 +2,6 @@ package dev.prefex.lightestlamp.machine.gascentrifuge;
 
 import com.mojang.serialization.MapCodec;
 import dev.prefex.lightestlamp.init.ModBlockEntities;
-import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -32,7 +31,6 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT;
 
 @SuppressWarnings("deprecation")
-@MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class GasCentrifugeBlock extends BaseEntityBlock
 {
@@ -55,7 +53,7 @@ public class GasCentrifugeBlock extends BaseEntityBlock
     }
 
     protected InteractionResult useWithoutItem(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, BlockHitResult pHit) {
-        if (pLevel.isClientSide) {
+        if (pLevel.isClientSide()) {
             return InteractionResult.SUCCESS;
         } else {
             BlockEntity blockentity = pLevel.getBlockEntity(pPos);
@@ -130,6 +128,6 @@ public class GasCentrifugeBlock extends BaseEntityBlock
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level pLevel, BlockState pState, BlockEntityType<T> pBlockEntityType) {
-        return !pLevel.isClientSide && pBlockEntityType == ModBlockEntities.CENTRIFUGE_BE.get() ? GasCentrifugeBlockEntity::tick : null;
+        return !pLevel.isClientSide() && pBlockEntityType == ModBlockEntities.CENTRIFUGE_BE.get() ? GasCentrifugeBlockEntity::tick : null;
     }
 }

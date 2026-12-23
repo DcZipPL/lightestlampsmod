@@ -20,7 +20,7 @@ public class AlchemicalLampBlockEntity extends BlockEntity
     public AlchemicalLampBlockEntity(BlockPos pWorldPosition, BlockState pBlockState) {this(ModBlockEntities.ALCHEMICALLAMP_BE.get(), pWorldPosition, pBlockState);}
 
     public static <T extends BlockEntity> void tick(Level pLevel, BlockPos pPos, BlockState pState, T pBlockEntity) {
-        if (pLevel.isClientSide || !(pBlockEntity instanceof AlchemicalLampBlockEntity lamp)) {
+        if (pLevel.isClientSide() || !(pBlockEntity instanceof AlchemicalLampBlockEntity lamp)) {
             return;
         }
         Util.repelEntitiesInAABBFromPoint(pLevel, lamp.effectBounds,

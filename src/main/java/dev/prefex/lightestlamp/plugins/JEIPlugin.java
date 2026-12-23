@@ -60,7 +60,7 @@ public class JEIPlugin implements IModPlugin
 
     public record GasCentrifugeJeiRecipe(Identifier id, GasCentrifugeRecipe recipe) {
         static GasCentrifugeJeiRecipe fromHolder(RecipeHolder<GasCentrifugeRecipe> holder) {
-            return new GasCentrifugeJeiRecipe(holder.id(), holder.value());
+            return new GasCentrifugeJeiRecipe(holder.id().identifier(), holder.value());
         }
     }
 }
