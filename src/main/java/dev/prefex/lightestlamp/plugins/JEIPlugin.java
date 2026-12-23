@@ -12,7 +12,7 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
@@ -54,11 +54,11 @@ public class JEIPlugin implements IModPlugin
     }
 
     @Override
-    public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, GAS_CENTRIFUGE);
+    public Identifier getPluginUid() {
+        return Identifier.fromNamespaceAndPath(Util.MOD_ID, GAS_CENTRIFUGE);
     }
 
-    public record GasCentrifugeJeiRecipe(ResourceLocation id, GasCentrifugeRecipe recipe) {
+    public record GasCentrifugeJeiRecipe(Identifier id, GasCentrifugeRecipe recipe) {
         static GasCentrifugeJeiRecipe fromHolder(RecipeHolder<GasCentrifugeRecipe> holder) {
             return new GasCentrifugeJeiRecipe(holder.id(), holder.value());
         }

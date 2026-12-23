@@ -13,7 +13,7 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
@@ -40,7 +40,7 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, GasCentrifugeJeiRecipe view, IFocusGroup focuses) {
         builder.addDrawable(guiHelper.createDrawable(
-                ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png"),
+                Identifier.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png"),
                 8, 8, 142, 70), 0, 0);
     }
 
@@ -61,7 +61,7 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
     }
 
     @Override
-    public @NotNull ResourceLocation getRegistryName(GasCentrifugeJeiRecipe view) {
+    public @NotNull Identifier getRegistryName(GasCentrifugeJeiRecipe view) {
         return view.id();
     }
 

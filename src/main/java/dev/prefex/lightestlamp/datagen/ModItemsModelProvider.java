@@ -6,7 +6,7 @@ import dev.prefex.lightestlamp.init.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
@@ -25,8 +25,8 @@ public class ModItemsModelProvider extends ItemModelProvider {
 				return;
 			}
 			String path = BuiltInRegistries.ITEM.getKey(item).getPath();
-			withExistingParent(path, ResourceLocation.withDefaultNamespace("item/generated"))
-					.texture("layer0", ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "item/" + path));
+			withExistingParent(path, Identifier.withDefaultNamespace("item/generated"))
+					.texture("layer0", Identifier.fromNamespaceAndPath(Util.MOD_ID, "item/" + path));
 		});
 		ModBlocks.BLOCKS.getEntries().stream().map(DeferredHolder::get).forEach(block -> {
 			if (block != ModBlocks.OCC.get()
@@ -37,9 +37,9 @@ public class ModItemsModelProvider extends ItemModelProvider {
 				String path = BuiltInRegistries.BLOCK.getKey(block).getPath();
 				if (path.startsWith("luminant_")) {
 					String basePath = path.substring("luminant_".length());
-					withExistingParent(path, ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "item/luminant_lamp_template"))
-							.texture("base", ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "block/" + basePath))
-							.texture("overlay", ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "item/luminant_overlay"));
+					withExistingParent(path, Identifier.fromNamespaceAndPath(Util.MOD_ID, "item/luminant_lamp_template"))
+							.texture("base", Identifier.fromNamespaceAndPath(Util.MOD_ID, "block/" + basePath))
+							.texture("overlay", Identifier.fromNamespaceAndPath(Util.MOD_ID, "item/luminant_overlay"));
 				} else {
 					withExistingParent(path, Util.MOD_ID + ":block/" + path);
 				}

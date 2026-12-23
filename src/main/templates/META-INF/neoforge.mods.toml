@@ -1,5 +1,3 @@
-modLoader="javafml"
-loaderVersion="${loader_version_range}"
 license="${mod_license}"
 
 [[mods]]
@@ -26,21 +24,21 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="jei"
 type="optional"
-versionRange="[19.21,)"
+versionRange="[29.54.0.123,)"
 ordering="AFTER"
 side="CLIENT"
 
 [[dependencies.${mod_id}]]
 modId="kubejs"
 type="optional"
-versionRange="[2101.7.2,)"
+versionRange="[26.1.2-8.0.9,)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="mekanism"
 type="optional"
-versionRange="[10.7.0,)"
+versionRange="[10.8.0,)"
 ordering="AFTER"
 side="BOTH"
 

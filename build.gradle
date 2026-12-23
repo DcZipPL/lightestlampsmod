@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.143'
+    id 'net.neoforged.moddev' version '2.0.151'
     id 'idea'
     id 'eclipse'
 }
@@ -13,7 +13,7 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 sourceSets.main.resources {
     srcDir 'src/generated/resources'
@@ -26,12 +26,9 @@ repositories {
         url = 'https://maven.blamejared.com/'
     }
     maven {
-        name = 'LatvianMods'
-        url = 'https://maven.latvian.dev/releases'
-        content {
-            includeGroup 'dev.latvian.mods'
-            includeGroup 'dev.latvian.apps'
-        }
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
     }
     maven {
         name = 'JitPack'
@@ -40,22 +37,17 @@ repositories {
             includeGroup 'com.github.rtyley'
         }
     }
+    // No official Mekanism binary for 26.1.2 yet. The unofficial Version Locked
+    // API is a compile-time fixture only, not a required or bundled dependency.
     maven {
-        name = 'ModMaven'
-        url = 'https://modmaven.dev/'
-        content {
-            includeGroup 'mekanism'
-        }
+        name = 'CurseMaven'
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
     }
 }
 
 neoForge {
     version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.minecraft_version
-    }
 
     runs {
         client {
@@ -72,7 +64,7 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
         data {
-            data()
+            clientData()
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').absolutePath, '--existing', file('src/main/resources/').absolutePath
         }
         configureEach {
@@ -104,13 +96,13 @@ dependencies {
 
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
-    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    if (providers.gradleProperty("withJei").isPresent()) {
+        localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    }
 
-    compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
-    localRuntime "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
+    compileOnly "maven.modrinth:kubejs:${kubejs_version}"
 
-    compileOnly "mekanism:Mekanism:${mekanism_version}:api"
-    localRuntime "mekanism:Mekanism:${mekanism_version}"
+    compileOnly "curse.maven:mekanism-version-locked-1713956:${mekanism_port_file}"
 }
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
@@ -118,14 +110,12 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             neo_min_version        : neo_min_version,
-            loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
             mod_authors            : mod_authors,
-            mod_description        : mod_description,
-            pack_format_number     : pack_format_number
+            mod_description        : mod_description
     ]
     inputs.properties replaceProperties
     expand replaceProperties

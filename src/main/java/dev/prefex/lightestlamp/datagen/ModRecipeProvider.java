@@ -8,7 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -30,8 +30,8 @@ public class ModRecipeProvider extends RecipeProvider {
 
 	@Override
 	protected void buildRecipes(RecipeOutput pWriter) {
-		TagKey<Item> lanthanum_ingot = ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", "ingots/lanthanum"));
-		TagKey<Item> lanthanum_nugget = ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", "nuggets/lanthanum"));
+		TagKey<Item> lanthanum_ingot = ItemTags.create(Identifier.fromNamespaceAndPath("c", "ingots/lanthanum"));
+		TagKey<Item> lanthanum_nugget = ItemTags.create(Identifier.fromNamespaceAndPath("c", "nuggets/lanthanum"));
 
 		ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModBlocks.ABYSSAL_LANTERN.get())
 				.define('L', ModBlocks.DEEP_OCEAN_LANTERN.get())
@@ -363,7 +363,7 @@ public class ModRecipeProvider extends RecipeProvider {
 					.pattern(" B ")
 					.pattern("B#B")
 					.pattern(" B ")
-					.unlockedBy("has_"+Objects.requireNonNull(lanthanum_ingot.registry().location()).getPath(), inventoryTrigger(ItemPredicate.Builder.item()
+					.unlockedBy("has_"+Objects.requireNonNull(lanthanum_ingot.registry().identifier()).getPath(), inventoryTrigger(ItemPredicate.Builder.item()
 							.of(lanthanum_ingot)
 							.build()))
 					.save(pWriter);
@@ -458,6 +458,6 @@ public class ModRecipeProvider extends RecipeProvider {
 		ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, luminant)
 				.requires(base).requires(ModItems.LUMINANT_DUST.get())
 				.unlockedBy("has_" + Objects.requireNonNull(BuiltInRegistries.BLOCK.getKey(base)).getPath(), has(base))
-				.save(output, ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, path + "_conversion"));
+				.save(output, Identifier.fromNamespaceAndPath(Util.MOD_ID, path + "_conversion"));
 	}
 }

@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -29,7 +29,7 @@ import java.util.List;
 @OnlyIn(Dist.CLIENT)
 public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMenu>
 {
-    public static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png");
+    public static final Identifier texture = Identifier.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png");
     private final GasCentrifugeMenu sc;
 
     public GasCentrifugeScreen(GasCentrifugeMenu screenContainer, Inventory inv, Component titleIn)

@@ -1,6 +1,6 @@
 package dev.prefex.lightestlamp;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,7 +17,7 @@ public class Util
     public static final String MOD_ID = "lightestlamp";
 
     public static TagKey<Item> getCentrifugablesTag() {
-        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, "centrifugable_for_glowing_dust"));
+        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "centrifugable_for_glowing_dust"));
     }
 
     public static void repelEntitiesInAABBFromPoint(Level world, AABB effectBounds, double x, double y, double z, boolean ignore)

@@ -5,7 +5,7 @@ import dev.prefex.lightestlamp.init.ModBlocks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
@@ -27,11 +27,11 @@ public class ModBlocksStateProvider extends BlockStateProvider {
 				String basePath = path.substring("luminant_".length());
 				if (!lamp.profile().alwaysActive()) {
 					getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
-							.modelFile(models().getExistingFile(ResourceLocation.fromNamespaceAndPath(Util.MOD_ID,
+							.modelFile(models().getExistingFile(Identifier.fromNamespaceAndPath(Util.MOD_ID,
 									"block/" + basePath + (state.getValue(BlockStateProperties.POWERED) ? "_off" : ""))))
 							.build());
 				} else {
-					simpleBlock(block, models().getExistingFile(ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "block/" + basePath)));
+					simpleBlock(block, models().getExistingFile(Identifier.fromNamespaceAndPath(Util.MOD_ID, "block/" + basePath)));
 				}
 			}
 			else if (block instanceof RotatedPillarBlock){
@@ -47,9 +47,9 @@ public class ModBlocksStateProvider extends BlockStateProvider {
 			}
 			else if (block == ModBlocks.GLOWSTONE_CENTRIFUGE.get()){
 				simpleBlock(ModBlocks.GLOWSTONE_CENTRIFUGE.get(), models().cubeBottomTop(path,
-						ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "block/machine/" + path + "_side"),
-						ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "block/machine/" + path + "_bottom"),
-						ResourceLocation.fromNamespaceAndPath(Util.MOD_ID, "block/machine/" + path)));
+						Identifier.fromNamespaceAndPath(Util.MOD_ID, "block/machine/" + path + "_side"),
+						Identifier.fromNamespaceAndPath(Util.MOD_ID, "block/machine/" + path + "_bottom"),
+						Identifier.fromNamespaceAndPath(Util.MOD_ID, "block/machine/" + path)));
 			}
 			else if (block == ModBlocks.GLOWING_GLASS_BLOCK.get()) {
 				simpleBlock(block, models().cubeAll(BuiltInRegistries.BLOCK.getKey(block).getPath(), blockTexture(block)).renderType("minecraft:cutout"));
