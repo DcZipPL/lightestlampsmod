@@ -9,9 +9,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class GlowingGlassBlock extends TransparentBlock
 {
-    public GlowingGlassBlock()
+    public GlowingGlassBlock(Properties properties)
     {
-        super(Block.Properties.ofFullCopy(Blocks.GLASS));
+        super(properties);
     }
 
     @Override

@@ -16,8 +16,8 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 
 public class WaterLoggableLightAirBlock extends LightAirBlock implements SimpleWaterloggedBlock
 {
-    public WaterLoggableLightAirBlock() {
-        super();
+    public WaterLoggableLightAirBlock(Properties properties) {
+        super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.TRUE));
     }
 

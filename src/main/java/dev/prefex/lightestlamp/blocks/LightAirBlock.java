@@ -15,9 +15,9 @@ import net.minecraft.world.level.material.Fluid;
 @SuppressWarnings({"NullableProblems", "deprecation"})
 public class LightAirBlock extends Block
 {
-    public LightAirBlock()
+    public LightAirBlock(Properties properties)
     {
-        super(Block.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));
+        super(properties.noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));
     }
 
     @Override

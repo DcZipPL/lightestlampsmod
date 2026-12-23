@@ -10,8 +10,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class CurtainBlock extends IronBarsBlock {
-	public CurtainBlock() {
-		super(BlockBehaviour.Properties.ofFullCopy(Blocks.BLACK_WOOL).noCollission());
+	public CurtainBlock(Properties properties) {
+		super(properties.noCollission());
 	}
 
 	@Override

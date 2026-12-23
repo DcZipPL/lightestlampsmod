@@ -38,6 +38,6 @@ public final class MekanismCompat {
     }
 
     private static DeferredItem<Item> item(String name) {
-        return ITEMS.register(name, () -> new Item(new Item.Properties()));
+        return ITEMS.registerSimpleItem(name);
     }
 }

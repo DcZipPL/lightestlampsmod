@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "lightestlamp:item/neon_tube_block"
+  }
+}

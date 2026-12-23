@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "lightestlamp:item/glowing_glass_block"
+  }
+}

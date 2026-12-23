@@ -26,9 +26,9 @@ import java.util.List;
 
 public class AlchemicalLampBlock extends BaseEntityBlock
 {
-    public AlchemicalLampBlock()
+    public AlchemicalLampBlock(Properties properties)
     {
-        super(Block.Properties.ofFullCopy(Blocks.GLOWSTONE));
+        super(properties);
     }
 
     @Override

@@ -12,12 +12,12 @@ import org.jetbrains.annotations.Nullable;
 public class OmegaLampBlock extends LightestLampBlock {
     private final MapCodec<? extends BaseEntityBlock> codec = MapCodec.unit(this);
 
-    public OmegaLampBlock() {
-        this(false);
+    public OmegaLampBlock(Properties properties) {
+        this(properties, false);
     }
 
-    public OmegaLampBlock(boolean luminant) {
-        super(Type.NORMAL, Tier.OMEGA, luminant);
+    public OmegaLampBlock(Properties properties, boolean luminant) {
+        super(properties, Type.NORMAL, Tier.OMEGA, luminant);
     }
 
     @Override

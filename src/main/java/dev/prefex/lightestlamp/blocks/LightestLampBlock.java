@@ -35,12 +35,12 @@ public class LightestLampBlock extends BaseEntityBlock {
     private final boolean luminant;
     private final LampProfile profile;
 
-    public LightestLampBlock(Type type, Tier tier) {
-        this(type, tier, false);
+    public LightestLampBlock(Properties properties, Type type, Tier tier) {
+        this(properties, type, tier, false);
     }
 
-    public LightestLampBlock(Type type, Tier tier, boolean luminant) {
-        super(Properties.ofFullCopy(Blocks.GLOWSTONE));
+    public LightestLampBlock(Properties properties, Type type, Tier tier, boolean luminant) {
+        super(properties);
         registerDefaultState(stateDefinition.any().setValue(BlockStateProperties.POWERED, false));
         this.type = type;
         this.tier = tier;
