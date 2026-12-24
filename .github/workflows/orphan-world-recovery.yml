@@ -127,7 +127,7 @@ jobs:
                       boolean water=level.getFluidState(WET).is(Fluids.WATER)&&level.getFluidState(WET).isSource();
                       System.out.println("ORPHAN_OBSERVATION: stage="+stage+" elapsed="+(tick-started)
                               +" dry="+dryId+" dryLight="+dryLight+" wet="+wetId+" wetLight="+wetLight+" water="+water);
-                      if (tick-started==100) {
+                      if ((stage.equals("seed") && tick-started==1) || (!stage.equals("seed") && tick-started==100)) {
                           if (stage.equals("seed") && (!dryId.equals(HIDDEN.toString()) || !wetId.equals(HIDDEN.toString()) || dryLight!=15 || wetLight!=15 || !water))
                               throw new IllegalStateException("Seed did not retain both orphan light blocks");
                           if ((stage.equals("direct") || stage.equals("directRestart")) &&
@@ -166,6 +166,62 @@ jobs:
             grep -F "ORPHAN_FINISHED: $stage" "evidence/$stage.log"
           }
           run_fixture seed
+          # Check the on-disk palette at the exact coordinates before starting
+          # either upgrade path, not merely a transient light before shutdown.
+          python3 - "$harness/run/world" <<'PY'
+          import gzip, struct, sys, zlib
+          from pathlib import Path
+          def nbt(b):
+              pos=0
+              def read(n):
+                  nonlocal pos
+                  value=b[pos:pos+n]; pos+=n
+                  if len(value)!=n: raise ValueError("truncated NBT")
+                  return value
+              def val(fmt): return struct.unpack(">"+fmt,read(struct.calcsize(">"+fmt)))[0]
+              def string(): return read(val("H")).decode("utf-8","replace")
+              def payload(t):
+                  if t==1:return val("b")
+                  if t==2:return val("h")
+                  if t==3:return val("i")
+                  if t==4:return val("q")
+                  if t==5:return val("f")
+                  if t==6:return val("d")
+                  if t==7:return read(val("i"))
+                  if t==8:return string()
+                  if t==9:
+                      e=val("b");return [payload(e) for _ in range(val("i"))]
+                  if t==10:
+                      result={}
+                      while (e:=val("b")):
+                          key=string();result[key]=payload(e)
+                      return result
+                  if t==11:return [val("i") for _ in range(val("i"))]
+                  if t==12:return [val("q") for _ in range(val("i"))]
+                  raise ValueError(t)
+              assert val("b")==10
+              string()
+              return payload(10)
+          world=Path(sys.argv[1])
+          for x,z,wet in [(8328,8328,False),(8648,8648,True)]:
+              y=200; cx=x//16; cz=z//16
+              region=(world/"region"/f"r.{cx//32}.{cz//32}.mca").read_bytes()
+              slot=4*((cx%32)+32*(cz%32))
+              offset=int.from_bytes(region[slot:slot+3],"big")*4096
+              assert offset
+              length=int.from_bytes(region[offset:offset+4],"big")
+              comp=region[offset+4]; data=region[offset+5:offset+4+length]
+              raw=zlib.decompress(data) if comp==2 else gzip.decompress(data) if comp==1 else data
+              section=next(s for s in nbt(raw)["sections"] if s["Y"]==y//16)
+              states=section["block_states"]; palette=states["palette"]
+              bits=max(4,(len(palette)-1).bit_length()); per=64//bits
+              index=(y%16)*256+(z%16)*16+(x%16)
+              palette_index=(states["data"][index//per]>>(index%per*bits))&((1<<bits)-1) if "data" in states else 0
+              state=palette[palette_index]
+              print("ON_DISK_ORPHAN:",x,y,z,state)
+              assert state["Name"]=="lightestlamp:waterloggable_light_air"
+              assert state["Properties"]["waterlogged"]==str(wet).lower()
+          PY
           cp -a "$harness/run/world" "$harness/seed-world"
           cp "$harness/released.jar" "$harness/run/mods/lightestlamp.jar"
           run_fixture direct
