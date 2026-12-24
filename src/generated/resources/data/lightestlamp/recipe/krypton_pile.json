@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "lightestlamp:krypton_dust"
-    }
+    "lightestlamp:krypton_dust"
   ],
   "result": {
     "count": 4,

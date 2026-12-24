@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "N": {
-      "item": "lightestlamp:carbon_nanotube"
-    }
+    "N": "lightestlamp:carbon_nanotube"
   },
   "pattern": [
     "NN",

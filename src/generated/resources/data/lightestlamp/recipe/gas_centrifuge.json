@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "key": {
-    "I": {
-      "tag": "c:ingots/lanthanum"
-    },
-    "P": {
-      "item": "minecraft:piston"
-    },
-    "T": {
-      "item": "lightestlamp:glass_tube"
-    }
+    "I": "#c:ingots/lanthanum",
+    "P": "minecraft:piston",
+    "T": "lightestlamp:glass_tube"
   },
   "pattern": [
     "ITI",

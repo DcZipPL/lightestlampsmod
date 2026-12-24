@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "L": {
-      "item": "lightestlamp:delta_lamp"
-    },
-    "T": {
-      "item": "lightestlamp:krypton_tube"
-    }
+    "L": "lightestlamp:delta_lamp",
+    "T": "lightestlamp:krypton_tube"
   },
   "pattern": [
     " T ",

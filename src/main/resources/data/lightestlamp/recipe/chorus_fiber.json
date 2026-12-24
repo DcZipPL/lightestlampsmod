@@ -1,25 +1,14 @@
 {
-    "type": "minecraft:crafting_shapeless",
-    "ingredients": [
-        {
-            "item": "minecraft:shears"
-        },
-        {
-            "item": "minecraft:chorus_fruit"
-        },
-        {
-            "item": "minecraft:chorus_fruit"
-        },
-        {
-            "item": "minecraft:chorus_fruit"
-        },
-        {
-            "item": "minecraft:chorus_fruit"
-        }
-    ],
-    "result":
-    {
-        "id": "lightestlamp:chorus_fiber",
-        "count": 1
-    }
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:shears",
+    "minecraft:chorus_fruit",
+    "minecraft:chorus_fruit",
+    "minecraft:chorus_fruit",
+    "minecraft:chorus_fruit"
+  ],
+  "result": {
+    "id": "lightestlamp:chorus_fiber",
+    "count": 1
+  }
 }

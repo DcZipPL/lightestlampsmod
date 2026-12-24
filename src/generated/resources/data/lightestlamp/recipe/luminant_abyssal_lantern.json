@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "H": {
-      "item": "minecraft:heart_of_the_sea"
-    },
-    "L": {
-      "item": "lightestlamp:luminant_deep_ocean_lantern"
-    },
-    "R": {
-      "item": "lightestlamp:xenon_tube_block"
-    }
+    "H": "minecraft:heart_of_the_sea",
+    "L": "lightestlamp:luminant_deep_ocean_lantern",
+    "R": "lightestlamp:xenon_tube_block"
   },
   "pattern": [
     "RHR",

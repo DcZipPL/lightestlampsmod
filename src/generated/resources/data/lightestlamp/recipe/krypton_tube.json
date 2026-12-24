@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "R": {
-      "item": "lightestlamp:glass_tube"
-    },
-    "T": {
-      "item": "lightestlamp:krypton_dust"
-    }
+    "R": "lightestlamp:glass_tube",
+    "T": "lightestlamp:krypton_dust"
   },
   "pattern": [
     " T ",

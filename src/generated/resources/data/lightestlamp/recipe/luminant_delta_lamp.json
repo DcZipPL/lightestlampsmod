@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "B": {
-      "item": "lightestlamp:argon_tube_block"
-    },
-    "L": {
-      "item": "lightestlamp:luminant_gamma_lamp"
-    },
-    "T": {
-      "item": "lightestlamp:argon_tube"
-    }
+    "B": "lightestlamp:argon_tube_block",
+    "L": "lightestlamp:luminant_gamma_lamp",
+    "T": "lightestlamp:argon_tube"
   },
   "pattern": [
     "TBT",

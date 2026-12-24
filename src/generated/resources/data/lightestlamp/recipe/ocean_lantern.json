@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "B": {
-      "item": "lightestlamp:krypton_tube_block"
-    },
-    "L": {
-      "item": "lightestlamp:deep_sea_lantern"
-    },
-    "T": {
-      "item": "lightestlamp:krypton_tube"
-    }
+    "B": "lightestlamp:krypton_tube_block",
+    "L": "lightestlamp:deep_sea_lantern",
+    "T": "lightestlamp:krypton_tube"
   },
   "pattern": [
     "TBT",

@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "#": {
-      "item": "minecraft:string"
-    },
-    "B": {
-      "tag": "c:ingots/lanthanum"
-    }
+    "#": "minecraft:string",
+    "B": "#c:ingots/lanthanum"
   },
   "pattern": [
     " B ",

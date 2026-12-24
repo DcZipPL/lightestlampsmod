@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "lightestlamp:deep_sea_lantern"
-    },
-    {
-      "item": "lightestlamp:luminant_dust"
-    }
+    "lightestlamp:deep_sea_lantern",
+    "lightestlamp:luminant_dust"
   ],
   "result": {
     "count": 1,

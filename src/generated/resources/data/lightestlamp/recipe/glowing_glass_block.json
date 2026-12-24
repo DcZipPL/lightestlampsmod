@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "key": {
-    "#": {
-      "item": "minecraft:glass"
-    },
-    "G": {
-      "item": "minecraft:glowstone_dust"
-    }
+    "#": "minecraft:glass",
+    "G": "minecraft:glowstone_dust"
   },
   "pattern": [
     " G ",

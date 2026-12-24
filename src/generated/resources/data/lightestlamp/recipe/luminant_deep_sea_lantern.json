@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "H": {
-      "item": "minecraft:heart_of_the_sea"
-    },
-    "L": {
-      "item": "lightestlamp:luminant_clear_sea_lantern"
-    },
-    "T": {
-      "item": "lightestlamp:argon_tube"
-    }
+    "H": "minecraft:heart_of_the_sea",
+    "L": "lightestlamp:luminant_clear_sea_lantern",
+    "T": "lightestlamp:argon_tube"
   },
   "pattern": [
     "TTT",

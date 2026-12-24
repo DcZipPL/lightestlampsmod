@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "#": {
-      "item": "lightestlamp:lanthanum_mesh"
-    },
-    "B": {
-      "tag": "c:ingots/lanthanum"
-    }
+    "#": "lightestlamp:lanthanum_mesh",
+    "B": "#c:ingots/lanthanum"
   },
   "pattern": [
     " B ",

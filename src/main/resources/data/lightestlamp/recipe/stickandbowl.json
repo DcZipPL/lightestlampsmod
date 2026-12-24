@@ -1,26 +1,14 @@
 {
-    "type": "minecraft:crafting_shaped",
-   
-    "pattern":
-    [
-        "BS"
-    ],
-   
-    "key":
-    {
-        "S":
-        {
-            "item": "minecraft:stick"
-        },
-        "B":
-        {
-            "item": "minecraft:bowl"
-        }
-    },
-   
-    "result":
-    {
-        "id": "lightestlamp:stickandbowl",
-        "count": 1
-    }
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BS"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "B": "minecraft:bowl"
+  },
+  "result": {
+    "id": "lightestlamp:stickandbowl",
+    "count": 1
+  }
 }

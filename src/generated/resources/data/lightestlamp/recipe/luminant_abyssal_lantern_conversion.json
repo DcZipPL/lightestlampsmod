@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "lightestlamp:abyssal_lantern"
-    },
-    {
-      "item": "lightestlamp:luminant_dust"
-    }
+    "lightestlamp:abyssal_lantern",
+    "lightestlamp:luminant_dust"
   ],
   "result": {
     "count": 1,

@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "D": {
-      "item": "lightestlamp:alchemical_dust"
-    },
-    "L": {
-      "item": "lightestlamp:clear_lamp"
-    }
+    "D": "lightestlamp:alchemical_dust",
+    "L": "lightestlamp:clear_lamp"
   },
   "pattern": [
     "DDD",

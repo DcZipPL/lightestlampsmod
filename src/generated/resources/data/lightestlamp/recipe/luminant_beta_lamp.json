@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "B": {
-      "item": "lightestlamp:neon_tube_block"
-    },
-    "L": {
-      "item": "lightestlamp:luminant_alpha_lamp"
-    },
-    "T": {
-      "item": "lightestlamp:neon_tube"
-    }
+    "B": "lightestlamp:neon_tube_block",
+    "L": "lightestlamp:luminant_alpha_lamp",
+    "T": "lightestlamp:neon_tube"
   },
   "pattern": [
     "TBT",

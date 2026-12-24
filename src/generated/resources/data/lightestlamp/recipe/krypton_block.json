@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "D": {
-      "item": "lightestlamp:krypton_dust"
-    }
+    "D": "lightestlamp:krypton_dust"
   },
   "pattern": [
     "DD",

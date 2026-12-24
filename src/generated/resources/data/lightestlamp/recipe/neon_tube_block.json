@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "T": {
-      "item": "lightestlamp:neon_tube"
-    }
+    "T": "lightestlamp:neon_tube"
   },
   "pattern": [
     "TT",

@@ -2,33 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    },
-    {
-      "item": "lightestlamp:lanthanum_nugget"
-    }
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget",
+    "lightestlamp:lanthanum_nugget"
   ],
   "result": {
     "count": 1,

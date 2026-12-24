@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "G": {
-      "item": "minecraft:glass"
-    },
-    "L": {
-      "item": "minecraft:redstone_lamp"
-    },
-    "R": {
-      "item": "minecraft:redstone_torch"
-    }
+    "G": "minecraft:glass",
+    "L": "minecraft:redstone_lamp",
+    "R": "minecraft:redstone_torch"
   },
   "pattern": [
     " G ",

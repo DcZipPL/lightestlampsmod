@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "N": {
-      "item": "lightestlamp:carbon_nanotube"
-    },
-    "W": {
-      "tag": "minecraft:wool"
-    }
+    "N": "lightestlamp:carbon_nanotube",
+    "W": "#minecraft:wool"
   },
   "pattern": [
     "NN",

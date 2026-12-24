@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "#": {
-      "item": "lightestlamp:netherite_mesh"
-    },
-    "B": {
-      "tag": "c:ingots/lanthanum"
-    }
+    "#": "lightestlamp:netherite_mesh",
+    "B": "#c:ingots/lanthanum"
   },
   "pattern": [
     " B ",

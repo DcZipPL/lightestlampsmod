@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "I": {
-      "tag": "c:ingots/lanthanum"
-    },
-    "N": {
-      "tag": "c:nuggets/lanthanum"
-    }
+    "I": "#c:ingots/lanthanum",
+    "N": "#c:nuggets/lanthanum"
   },
   "pattern": [
     "N N",

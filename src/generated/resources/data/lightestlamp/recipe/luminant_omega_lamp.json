@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "B": {
-      "item": "lightestlamp:radon_tube_block"
-    },
-    "L": {
-      "item": "lightestlamp:luminant_eta_lamp"
-    },
-    "S": {
-      "item": "minecraft:nether_star"
-    }
+    "B": "lightestlamp:radon_tube_block",
+    "L": "lightestlamp:luminant_eta_lamp",
+    "S": "minecraft:nether_star"
   },
   "pattern": [
     "BLB",

@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "lightestlamp:gamma_lamp"
-    },
-    {
-      "item": "lightestlamp:luminant_dust"
-    }
+    "lightestlamp:gamma_lamp",
+    "lightestlamp:luminant_dust"
   ],
   "result": {
     "count": 1,
