@@ -27,6 +27,16 @@ jobs:
       - name: Compare generated model layouts and recipe paths
         shell: bash
         run: python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
+      - name: Run standalone packaged server and restart
+        shell: bash
+        run: bash scripts/run-port-smoke.sh
+      - name: Archive server fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightestlamp-port-smoke-evidence
+          path: port-smoke-evidence/
+          if-no-files-found: ignore
       - name: Archive development build
         uses: actions/upload-artifact@v7
         with:

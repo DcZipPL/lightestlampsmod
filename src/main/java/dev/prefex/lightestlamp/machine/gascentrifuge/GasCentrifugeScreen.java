@@ -26,7 +26,6 @@ import java.util.Collections;
 import java.util.List;
 
 @SuppressWarnings("NullableProblems")
-@OnlyIn(Dist.CLIENT)
 public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMenu>
 {
     public static final Identifier texture = Identifier.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png");

@@ -131,27 +131,23 @@ public class GasCentrifugeMenu extends AbstractContainerMenu
         return itemStack.getItem() instanceof FilterItem;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public int getCookProgressionScaled() {
         int i = this.data.get(2);
         int j = this.data.get(3);
         return j != 0 && i != 0 ? i * 24 / j : 0;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public int getBurnLeftScaled()
     {
         int multiplier = Config.GLOWSTONE_FUEL_MULTIPLIER.get() >= 2 ? Config.GLOWSTONE_FUEL_MULTIPLIER.get() : 2;
         return this.data.get(0) * 13 / 180 / multiplier;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public int getLiquidScaled()
     {
         return (this.data.get(5) * 50 / (1600*GasCentrifugeBlockEntity.magic)) - 1;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public boolean func_217061_l() {
         return this.data.get(0) > 0;
     }
