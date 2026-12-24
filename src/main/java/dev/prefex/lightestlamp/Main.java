@@ -32,6 +32,8 @@ public class Main
         }
         LampLightEvents.init();
         NeoForge.EVENT_BUS.addListener(Main::tagsUpdated);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.OnDatapackSyncEvent event) ->
+                event.sendRecipes(ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_TYPE.get()));
 
         modEventBus.addListener(Networking::register);
         modEventBus.addListener(Main::registerCapabilities);

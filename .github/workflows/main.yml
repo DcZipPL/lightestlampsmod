@@ -18,3 +18,18 @@ jobs:
       - name: Compile port against NeoForge 26.1.2.130
         shell: bash
         run: bash ./gradlew --no-daemon compileJava --console=plain
+      - name: Run unit tests and package
+        shell: bash
+        run: bash ./gradlew --no-daemon test build --console=plain
+      - name: Generate resources in an empty directory
+        shell: bash
+        run: bash ./gradlew --no-daemon runData -PdataOutput="$RUNNER_TEMP/lightestlamp-datagen" --console=plain
+      - name: Compare generated model layouts and recipe paths
+        shell: bash
+        run: python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
+      - name: Archive development build
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightestlamp-26.1.2-development
+          path: build/libs/*.jar
+          if-no-files-found: error

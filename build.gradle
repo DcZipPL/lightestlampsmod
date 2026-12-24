@@ -65,7 +65,7 @@ neoForge {
         }
         data {
             clientData()
-            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').absolutePath, '--existing', file('src/main/resources/').absolutePath
+            programArguments.addAll '--mod', project.mod_id, '--all', '--flat', '--output', file(providers.gradleProperty('dataOutput').getOrElse('src/generated/resources/')).absolutePath, '--existing', file('src/main/resources/').absolutePath
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO

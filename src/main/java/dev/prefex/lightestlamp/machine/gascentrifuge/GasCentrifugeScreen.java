@@ -1,14 +1,14 @@
 package dev.prefex.lightestlamp.machine.gascentrifuge;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.prefex.lightestlamp.Config;
 import dev.prefex.lightestlamp.Util;
 import dev.prefex.lightestlamp.util.network.PacketButtonModeControl;
 import dev.prefex.lightestlamp.util.network.PacketButtonRedstone;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.*;
 import net.minecraft.network.chat.Component;
@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,10 +39,8 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
     }
 
     @Override
-    public void render(GuiGraphics graphics, int x, int y, float pPartialTick) {
-        renderBackground(graphics, x, y, pPartialTick);
-        super.render(graphics, x, y, pPartialTick);
-        renderTooltip(graphics,x,y);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float pPartialTick) {
+        super.extractRenderState(graphics, x, y, pPartialTick);
 
         String redstone_tooltip = switch (sc.data.get(1)) {
             case 0 -> "tooltip.lightestlamp.machine.redstone_ignore";
@@ -74,26 +72,26 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
         HoverChecker checker = new HoverChecker(marginHorizontal+9,marginHorizontal+20,marginVertical+20,marginVertical+9);
         if (checker.checkHover(x,y))
         {
-            graphics.renderComponentTooltip(font, Collections.singletonList(Component.translatable(redstone_tooltip)),x+4,y+4);
+            graphics.setComponentTooltipForNextFrame(font, Collections.singletonList(Component.translatable(redstone_tooltip)),x+4,y+4);
         }
         if(Config.ENERGY_MODE.get() != Config.EnergyModes.passive_only) {
             checker = new HoverChecker(marginHorizontal + 25, marginHorizontal + 36, marginVertical + 20, marginVertical + 9);
             if (checker.checkHover(x, y)) {
-                graphics.renderComponentTooltip(font, formatUTooltip(power_tooltip), x + 4, y + 4);
+                graphics.setComponentTooltipForNextFrame(font, formatUTooltip(power_tooltip), x + 4, y + 4);
             }
         }
         // Valid/Info/Error
         checker = new HoverChecker(marginHorizontal+41,marginHorizontal+54,marginVertical+20,marginVertical+9);
         if (checker.checkHover(x,y))
         {
-            graphics.renderComponentTooltip(font, formatUTooltip(status_tooltip),x+4,y+4);
+            graphics.setComponentTooltipForNextFrame(font, formatUTooltip(status_tooltip),x+4,y+4);
         }
         // Energy bar
         checker = new HoverChecker(marginHorizontal+153,marginHorizontal+166,marginVertical+70,marginVertical+19);
         if (checker.checkHover(x,y))
         {
             float power_percent = convertToWatts()/convertMaxToWatts();
-            graphics.renderComponentTooltip(font, List.of(
+            graphics.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable("tooltip.lightestlamp.machine.energy_stored"),
                     Component.literal(getMenu().data.get(5)+"/"+(1600*GasCentrifugeBlockEntity.magic)+" FE"),
                     Component.literal(convertToWatts()+"/"+convertMaxToWatts()+" W"),
@@ -154,15 +152,13 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float pPartialTick, int pMouseX, int pMouseY) {
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.setShaderTexture(0, texture);
+    public void extractBackground(GuiGraphicsExtractor graphics, int pMouseX, int pMouseY, float pPartialTick) {
+        super.extractBackground(graphics, pMouseX, pMouseY, pPartialTick);
 
         int x = (this.width - this.getXSize()) / 2;
         int y = (this.height - this.getYSize()) / 2;
 
-        graphics.blit(texture, x, y, 0, 0, this.getXSize(), this.getYSize(), 256,256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, this.getXSize(), this.getYSize(), 256,256);
 
         int i = this.leftPos;
         int j = this.topPos;
@@ -210,10 +206,12 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int id) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x(), mouseY = event.y();
         int marginHorizontal = (width - getXSize()) / 2;
         int marginVertical = (height - getYSize()) / 2;
 
+        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
         // Clicked Redstone button
         if (mouseX - marginHorizontal >= 9 && mouseX - marginHorizontal <= 20)
         {
@@ -225,7 +223,8 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
                 } else {
                     sc.data.set(1, sc.data.get(1)+1);
                 }
-                PacketDistributor.sendToServer(new PacketButtonRedstone(sc.getBlockPos()));
+                ClientPacketDistributor.sendToServer(new PacketButtonRedstone(sc.getBlockPos()));
+                return true;
             }
         }
         // Clicked Power button
@@ -233,16 +232,17 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
             if (mouseX - marginHorizontal >= 25 && mouseX - marginHorizontal <= 36) {
                 if (mouseY - marginVertical >= 9 && mouseY - marginVertical <= 20) {
                     sc.data.set(4, Config.ENERGY_MODE.get().next(sc.data.get(4)));
-                    PacketDistributor.sendToServer(new PacketButtonModeControl(sc.getBlockPos(), sc.data.get(4)));
+                    ClientPacketDistributor.sendToServer(new PacketButtonModeControl(sc.getBlockPos(), sc.data.get(4)));
+                    return true;
                 }
             }
         }
 
-        return super.mouseClicked(mouseX, mouseY, id); //Forge, Call parent to release buttons
+        return super.mouseClicked(event, doubleClick); //Forge, Call parent to release buttons
     }
     
-    private void textureBlit(GuiGraphics graphics, int x, int y, int offsetX, int offsetY, int width, int height) {
-        graphics.blit(texture, x, y, offsetX, offsetY, width, height);
+    private void textureBlit(GuiGraphicsExtractor graphics, int x, int y, int offsetX, int offsetY, int width, int height) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, offsetX, offsetY, width, height, 256, 256);
     }
 
     public class HoverChecker{

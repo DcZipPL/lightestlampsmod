@@ -1,49 +1,72 @@
 package dev.prefex.lightestlamp.datagen;
 
-import dev.prefex.lightestlamp.Util;
+import com.google.gson.JsonObject;
 import dev.prefex.lightestlamp.init.ModBlocks;
 import dev.prefex.lightestlamp.init.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.data.DataGenerator;
+import net.minecraft.data.CachedOutput;
+import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
-import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
-import net.neoforged.neoforge.registries.DeferredHolder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
-public class ModItemsModelProvider extends ItemModelProvider {
+import static dev.prefex.lightestlamp.datagen.ModBlocksStateProvider.id;
+import static dev.prefex.lightestlamp.datagen.ModBlocksStateProvider.model;
 
-	public ModItemsModelProvider(PackOutput output, String modid, ExistingFileHelper existingFileHelper) {
-		super(output, modid, existingFileHelper);
-	}
+/** Emit both the models and explicit 26.1 client-item references. */
+public final class ModItemsModelProvider implements DataProvider {
+    private final PackOutput.PathProvider models;
+    private final PackOutput.PathProvider items;
 
-	@Override
-	protected void registerModels() {
-		ModItems.ITEMS.getEntries().stream().map(DeferredHolder::get).forEach(item -> {
-			if (item instanceof BlockItem) {
-				return;
-			}
-			String path = BuiltInRegistries.ITEM.getKey(item).getPath();
-			withExistingParent(path, Identifier.withDefaultNamespace("item/generated"))
-					.texture("layer0", Identifier.fromNamespaceAndPath(Util.MOD_ID, "item/" + path));
-		});
-		ModBlocks.BLOCKS.getEntries().stream().map(DeferredHolder::get).forEach(block -> {
-			if (block != ModBlocks.OCC.get()
-					&& block != ModBlocks.LIGHT_AIR.get()
-					&& block != ModBlocks.WATERLOGGABLE_LIGHT_AIR.get()
-					&& block != ModBlocks.JUNGLE_LANTERN.get()
-					&& block != ModBlocks.CURTAIN_BLOCK.get()) {
-				String path = BuiltInRegistries.BLOCK.getKey(block).getPath();
-				if (path.startsWith("luminant_")) {
-					String basePath = path.substring("luminant_".length());
-					withExistingParent(path, Identifier.fromNamespaceAndPath(Util.MOD_ID, "item/luminant_lamp_template"))
-							.texture("base", Identifier.fromNamespaceAndPath(Util.MOD_ID, "block/" + basePath))
-							.texture("overlay", Identifier.fromNamespaceAndPath(Util.MOD_ID, "item/luminant_overlay"));
-				} else {
-					withExistingParent(path, Util.MOD_ID + ":block/" + path);
-				}
-			}
-		});
-	}
+    public ModItemsModelProvider(PackOutput output) {
+        models = output.createPathProvider(PackOutput.Target.RESOURCE_PACK, "models");
+        items = output.createPathProvider(PackOutput.Target.RESOURCE_PACK, "items");
+    }
+
+    static JsonObject clientItem(String path) {
+        JsonObject entry = new JsonObject();
+        entry.addProperty("type", "minecraft:model");
+        entry.addProperty("model", id("item/" + path).toString());
+        JsonObject root = new JsonObject();
+        root.add("model", entry);
+        return root;
+    }
+
+    @Override
+    public CompletableFuture<?> run(CachedOutput cache) {
+        List<CompletableFuture<?>> writes = new ArrayList<>();
+        for (var holder : ModItems.ITEMS.getEntries()) {
+            var item = holder.get();
+            String path = BuiltInRegistries.ITEM.getKey(item).getPath();
+            JsonObject itemModel;
+            if (item instanceof BlockItem blockItem) {
+                var block = blockItem.getBlock();
+                // These have their own hand-authored client models.
+                if (block == ModBlocks.OCC.get() || block == ModBlocks.LIGHT_AIR.get()
+                        || block == ModBlocks.WATERLOGGABLE_LIGHT_AIR.get() || block == ModBlocks.JUNGLE_LANTERN.get()
+                        || block == ModBlocks.CURTAIN_BLOCK.get()) {
+                    continue;
+                }
+                if (path.startsWith("luminant_")) {
+                    String base = path.substring("luminant_".length());
+                    itemModel = model(id("item/luminant_lamp_template").toString(), Map.of(
+                            "base", id("block/" + base).toString(),
+                            "overlay", id("item/luminant_overlay").toString()));
+                } else {
+                    itemModel = model(id("block/" + path).toString(), Map.of());
+                }
+            } else {
+                itemModel = model("minecraft:item/generated", Map.of("layer0", id("item/" + path).toString()));
+            }
+            writes.add(DataProvider.saveStable(cache, itemModel, models.json(id("item/" + path))));
+            writes.add(DataProvider.saveStable(cache, clientItem(path), items.json(id(path))));
+        }
+        return CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new));
+    }
+
+    @Override
+    public String getName() { return "Lightest Lamps item models and client items"; }
 }

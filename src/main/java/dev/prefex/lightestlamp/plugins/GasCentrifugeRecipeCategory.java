@@ -47,7 +47,7 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, GasCentrifugeJeiRecipe view, IFocusGroup focuses) {
         GasCentrifugeRecipe recipe = view.recipe();
-        builder.addSlot(RecipeIngredientRole.CATALYST, 8, 27).addIngredients(recipe.filter());
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 8, 27).addIngredients(recipe.filter());
         builder.addSlot(RecipeIngredientRole.INPUT, 33, 27).addIngredients(recipe.input());
         builder.addSlot(RecipeIngredientRole.OUTPUT, 91, 11).addIngredient(VanillaTypes.ITEM_STACK,recipe.output().get(0));
         builder.addSlot(RecipeIngredientRole.OUTPUT, 119, 11).addIngredient(VanillaTypes.ITEM_STACK,recipe.output().get(1));

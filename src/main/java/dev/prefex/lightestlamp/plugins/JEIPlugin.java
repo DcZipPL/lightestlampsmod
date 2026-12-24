@@ -11,7 +11,7 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import net.minecraft.client.Minecraft;
+import dev.prefex.lightestlamp.ClientEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -32,8 +32,7 @@ public class JEIPlugin implements IModPlugin
     @Override
     public void registerRecipes(IRecipeRegistration reg)
     {
-        List<GasCentrifugeJeiRecipe> recipes = Minecraft.getInstance().level.getRecipeManager()
-                .getAllRecipesFor(ModMiscs.GLOWSTONE_CENTRIFUGE_RECIPE_TYPE.get())
+        List<GasCentrifugeJeiRecipe> recipes = ClientEvents.centrifugeRecipes()
                 .stream()
                 .map(GasCentrifugeJeiRecipe::fromHolder)
                 .toList();
