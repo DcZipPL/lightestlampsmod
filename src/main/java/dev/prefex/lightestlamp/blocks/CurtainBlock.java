@@ -11,7 +11,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class CurtainBlock extends IronBarsBlock {
 	public CurtainBlock(Properties properties) {
-		super(properties.noCollission());
+		super(properties.noCollision());
 	}
 
 	@Override
@@ -20,15 +20,17 @@ public class CurtainBlock extends IronBarsBlock {
 	}
 
 	@Override
-	public VoxelShape getOcclusionShape(BlockState pState, BlockGetter pLevel, BlockPos pPos) {
-		return Shapes.create(0,0,0,16,16,16);
+	public VoxelShape getOcclusionShape(BlockState pState) {
+		return Shapes.block();
 	}
 
-	public boolean propagatesSkylightDown(BlockState p_154824_, BlockGetter p_154825_, BlockPos p_154826_) {
+	@Override
+	public boolean propagatesSkylightDown(BlockState state) {
 		return false;
 	}
 
-	public int getLightBlock(BlockState p_154828_, BlockGetter p_154829_, BlockPos p_154830_) {
-		return p_154829_.getMaxLightLevel();
+	@Override
+	public int getLightDampening(BlockState state) {
+		return 15;
 	}
 }

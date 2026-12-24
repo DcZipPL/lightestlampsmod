@@ -12,7 +12,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
@@ -34,7 +35,7 @@ public class JungleLanternBlock extends Block implements SimpleWaterloggedBlock
 {
     public JungleLanternBlock(Properties properties)
     {
-        super(properties.noCollission().noOcclusion());
+        super(properties.noCollision().noOcclusion());
         this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.FALSE));
     }
 
@@ -58,10 +59,9 @@ public class JungleLanternBlock extends Block implements SimpleWaterloggedBlock
         return super.getLightEmission(state, level, pos);
     }
 
-    @Override
-    public void appendHoverText(ItemStack pStack, Item.TooltipContext pContext, List<Component> pTooltip, TooltipFlag pFlag) {
-        super.appendHoverText(pStack, pContext, pTooltip, pFlag);
-        pTooltip.add(Component.translatable("tooltip.lightestlamp.speed_grow").setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY)));
+    public void appendLampTooltip(java.util.function.Consumer<Component> tooltip) {
+
+        tooltip.accept(Component.translatable("tooltip.lightestlamp.speed_grow").setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY)));
     }
 
     @Override
@@ -77,12 +77,13 @@ public class JungleLanternBlock extends Block implements SimpleWaterloggedBlock
         return super.getStateForPlacement(pContext).setValue(WATERLOGGED, (fluidstate.getType() == Fluids.WATER) && fluidstate.isSource());
     }
 
-    public BlockState updateShape(BlockState pState, Direction pFacing, BlockState pFacingState, LevelAccessor pLevel, BlockPos pCurrentPos, BlockPos pFacingPos) {
+    @Override
+    public BlockState updateShape(BlockState pState, LevelReader pLevel, ScheduledTickAccess ticks, BlockPos pCurrentPos, Direction pFacing, BlockPos pFacingPos, BlockState pFacingState, RandomSource random) {
         if (pState.getValue(WATERLOGGED)) {
-            pLevel.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
+            ticks.scheduleTick(pCurrentPos, Fluids.WATER, Fluids.WATER.getTickDelay(pLevel));
         }
 
-        return super.updateShape(pState, pFacing, pFacingState, pLevel, pCurrentPos, pFacingPos);
+        return super.updateShape(pState, pLevel, ticks, pCurrentPos, pFacing, pFacingPos, pFacingState, random);
     }
 
     public FluidState getFluidState(BlockState pState) {

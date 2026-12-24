@@ -14,7 +14,7 @@ public abstract class ChunkCleanerBlock extends BaseEntityBlock
 {
     public ChunkCleanerBlock(Properties properties)
     {
-        super(properties.strength(-1,-1).noCollission().noCollission());
+        super(properties.strength(-1,-1).noCollision().noCollision());
     }
 
     @Override

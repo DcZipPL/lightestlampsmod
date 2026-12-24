@@ -110,16 +110,14 @@ public class LightestLampBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (state.getBlock() != newState.getBlock() && level instanceof ServerLevel serverLevel) {
-            LampLightManager.unregister(serverLevel, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        LampLightManager.unregister(level, pos);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
-        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, @Nullable net.minecraft.world.level.redstone.Orientation orientation, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
         if (level instanceof ServerLevel serverLevel) {
             updateRedstoneState(serverLevel, pos, state);
         }
@@ -145,19 +143,18 @@ public class LightestLampBlock extends BaseEntityBlock {
         return entity instanceof Player;
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.lightestlamp.type." + tier.name().toLowerCase()).withStyle(ChatFormatting.GRAY));
+    public void appendLampTooltip(java.util.function.Consumer<Component> tooltip) {
+        tooltip.accept(Component.translatable("tooltip.lightestlamp.type." + tier.name().toLowerCase()).withStyle(ChatFormatting.GRAY));
         if (type == Type.UNDERWATER) {
-            tooltip.add(Component.translatable("tooltip.lightestlamp.underwater").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.lightestlamp.underwater").withStyle(ChatFormatting.GRAY));
         }
-        tooltip.add(Component.translatable(profile.alwaysActive()
+        tooltip.accept(Component.translatable(profile.alwaysActive()
                 ? "tooltip.lightestlamp.always_active"
                 : "tooltip.lightestlamp.inverted").withStyle(ChatFormatting.GRAY));
         if (luminant) {
-            tooltip.add(Component.translatable("tooltip.lightestlamp.penetration").withStyle(ChatFormatting.AQUA));
+            tooltip.accept(Component.translatable("tooltip.lightestlamp.penetration").withStyle(ChatFormatting.AQUA));
         }
-        super.appendHoverText(stack, context, tooltip, flag);
+
     }
 
     @Override

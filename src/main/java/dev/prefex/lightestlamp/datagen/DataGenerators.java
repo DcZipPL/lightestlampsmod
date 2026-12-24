@@ -22,7 +22,7 @@ public class DataGenerators {
 		event.getGenerator().addProvider(
 				// Tell generator to run only when server data are generating
 				event.includeServer(),
-				(DataProvider.Factory<ModRecipeProvider>) output -> new ModRecipeProvider(output, event.getLookupProvider())
+				(DataProvider.Factory<ModRecipeProvider.Runner>) output -> new ModRecipeProvider.Runner(output, event.getLookupProvider())
 		);
 
 		event.getGenerator().addProvider(

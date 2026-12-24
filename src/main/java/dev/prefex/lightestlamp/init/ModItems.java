@@ -2,6 +2,7 @@ package dev.prefex.lightestlamp.init;
 
 import dev.prefex.lightestlamp.Util;
 import dev.prefex.lightestlamp.items.FilterItem;
+import dev.prefex.lightestlamp.items.LampBlockItem;
 import dev.prefex.lightestlamp.items.StickAndBowlItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -13,7 +14,8 @@ public class ModItems
 {
     public static void init(IEventBus modEventBus){
         ModBlocks.BLOCKS.getEntries().forEach(block ->
-                ITEMS.registerSimpleBlockItem(block));
+                ITEMS.registerItem(block.unwrapKey().orElseThrow().identifier().getPath(),
+                        p -> new LampBlockItem(block.get(), p), Item.Properties::useBlockDescriptionPrefix));
         ModItems.ITEMS.register(modEventBus);
     }
 

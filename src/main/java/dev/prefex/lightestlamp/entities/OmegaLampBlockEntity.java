@@ -25,4 +25,11 @@ public class OmegaLampBlockEntity extends BlockEntity {
             LampLightManager.register(serverLevel, worldPosition, getBlockState());
         }
     }
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel serverLevel) {
+            LampLightManager.unregister(serverLevel, pos);
+        }
+    }
 }

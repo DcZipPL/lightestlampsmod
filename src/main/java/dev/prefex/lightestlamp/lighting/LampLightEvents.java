@@ -4,6 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -75,7 +76,7 @@ public final class LampLightEvents {
         }
     }
 
-    private static void blockBroken(BlockEvent.BreakEvent event) {
+    private static void blockBroken(BreakBlockEvent event) {
         if (!event.isCanceled() && event.getLevel() instanceof ServerLevel level) {
             LampLightManager.topologyChanged(level, event.getPos());
         }

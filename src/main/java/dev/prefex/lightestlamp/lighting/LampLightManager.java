@@ -34,7 +34,6 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
  * The manager is intentionally idle when there are no dirty lamps or pending mutations.
  */
 public final class LampLightManager {
-    private static final String DATA_NAME = "lightestlamp_light_sources";
     private static final Map<ServerLevel, LevelState> LEVELS = Collections.synchronizedMap(new WeakHashMap<>());
 
     private LampLightManager() {}
@@ -100,7 +99,7 @@ public final class LampLightManager {
 
         private LevelState(ServerLevel level) {
             this.level = level;
-            this.data = level.getDataStorage().computeIfAbsent(LampLightSavedData.FACTORY, DATA_NAME);
+            this.data = LampLightSavedData.get(level);
             data.owners().forEach((owner, sources) -> {
                 indexPersistedOwner(owner);
                 sources.forEach(source -> {
@@ -115,7 +114,7 @@ public final class LampLightManager {
             long owner = pos.asLong();
             LampProfile previous = activeProfiles.put(owner, profile);
             if (previous == null) {
-                ownersByChunk.computeIfAbsent(ChunkPos.asLong(pos), ignored -> new HashSet<>()).add(owner);
+                ownersByChunk.computeIfAbsent(ChunkPos.pack(pos), ignored -> new HashSet<>()).add(owner);
             }
             schedule(owner, 0);
         }
@@ -124,11 +123,11 @@ public final class LampLightManager {
             long owner = pos.asLong();
             activeProfiles.remove(owner);
             dueOwners.remove(owner);
-            Set<Long> chunkOwners = ownersByChunk.get(ChunkPos.asLong(pos));
+            Set<Long> chunkOwners = ownersByChunk.get(ChunkPos.pack(pos));
             if (chunkOwners != null) {
                 chunkOwners.remove(owner);
                 if (chunkOwners.isEmpty()) {
-                    ownersByChunk.remove(ChunkPos.asLong(pos));
+                    ownersByChunk.remove(ChunkPos.pack(pos));
                 }
             }
             replaceSources(owner, Collections.emptySet());
@@ -151,7 +150,7 @@ public final class LampLightManager {
             int debounce = Config.LIGHT_TOPOLOGY_DEBOUNCE.get();
             for (int x = chunkX - 1; x <= chunkX + 1; x++) {
                 for (int z = chunkZ - 1; z <= chunkZ + 1; z++) {
-                    Set<Long> owners = ownersByChunk.get(ChunkPos.asLong(x, z));
+                    Set<Long> owners = ownersByChunk.get(ChunkPos.pack(x, z));
                     if (owners == null) {
                         continue;
                     }
@@ -167,14 +166,14 @@ public final class LampLightManager {
         }
 
         private void reconcileChunk(ChunkPos chunkPos) {
-            chunksToReconcile.add(chunkPos.toLong());
+            chunksToReconcile.add(chunkPos.pack());
             int minX = chunkPos.getMinBlockX();
             int maxX = chunkPos.getMaxBlockX();
             int minZ = chunkPos.getMinBlockZ();
             int maxZ = chunkPos.getMaxBlockZ();
-            for (int x = chunkPos.x - 1; x <= chunkPos.x + 1; x++) {
-                for (int z = chunkPos.z - 1; z <= chunkPos.z + 1; z++) {
-                    Set<Long> owners = ownersByChunk.get(ChunkPos.asLong(x, z));
+            for (int x = chunkPos.x() - 1; x <= chunkPos.x() + 1; x++) {
+                for (int z = chunkPos.z() - 1; z <= chunkPos.z() + 1; z++) {
+                    Set<Long> owners = ownersByChunk.get(ChunkPos.pack(x, z));
                     if (owners == null) {
                         continue;
                     }
@@ -195,7 +194,7 @@ public final class LampLightManager {
         }
 
         private void unloadChunk(ChunkPos chunkPos) {
-            Set<Long> owners = ownersByChunk.remove(chunkPos.toLong());
+            Set<Long> owners = ownersByChunk.remove(chunkPos.pack());
             if (owners == null) {
                 return;
             }
@@ -279,7 +278,7 @@ public final class LampLightManager {
             LampProfile previous = activeProfiles.put(owner, profile);
             if (previous == null) {
                 BlockPos pos = BlockPos.of(owner);
-                ownersByChunk.computeIfAbsent(ChunkPos.asLong(pos), ignored -> new HashSet<>()).add(owner);
+                ownersByChunk.computeIfAbsent(ChunkPos.pack(pos), ignored -> new HashSet<>()).add(owner);
             }
         }
 
@@ -402,17 +401,17 @@ public final class LampLightManager {
 
         private void indexSource(long source) {
             BlockPos pos = BlockPos.of(source);
-            sourcesByChunk.computeIfAbsent(ChunkPos.asLong(pos), ignored -> new HashSet<>()).add(source);
+            sourcesByChunk.computeIfAbsent(ChunkPos.pack(pos), ignored -> new HashSet<>()).add(source);
         }
 
         private void indexPersistedOwner(long owner) {
             BlockPos pos = BlockPos.of(owner);
-            persistedOwnersByChunk.computeIfAbsent(ChunkPos.asLong(pos), ignored -> new HashSet<>()).add(owner);
+            persistedOwnersByChunk.computeIfAbsent(ChunkPos.pack(pos), ignored -> new HashSet<>()).add(owner);
         }
 
         private void unindexPersistedOwner(long owner) {
             BlockPos pos = BlockPos.of(owner);
-            long chunk = ChunkPos.asLong(pos);
+            long chunk = ChunkPos.pack(pos);
             Set<Long> owners = persistedOwnersByChunk.get(chunk);
             if (owners != null) {
                 owners.remove(owner);
@@ -424,7 +423,7 @@ public final class LampLightManager {
 
         private void unindexSource(long source) {
             BlockPos pos = BlockPos.of(source);
-            long chunk = ChunkPos.asLong(pos);
+            long chunk = ChunkPos.pack(pos);
             Set<Long> sources = sourcesByChunk.get(chunk);
             if (sources != null) {
                 sources.remove(source);
@@ -474,8 +473,8 @@ public final class LampLightManager {
                         }
                         BlockState nextState = level.getBlockState(next);
                         if (!profile.luminant()) {
-                            int opacity = Math.max(1, nextState.getLightBlock(level, next));
-                            int blocked = LightEngine.getLightBlockInto(level, fromState, pos, nextState, next, direction, opacity);
+                            int opacity = Math.max(1, nextState.getLightDampening());
+                            int blocked = LightEngine.getLightBlockInto(fromState, nextState, direction, opacity);
                             if (blocked >= 15) {
                                 continue;
                             }

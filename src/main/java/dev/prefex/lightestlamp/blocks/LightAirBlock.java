@@ -17,7 +17,7 @@ public class LightAirBlock extends Block
 {
     public LightAirBlock(Properties properties)
     {
-        super(properties.noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));
+        super(properties.noCollision().noOcclusion().replaceable().noLootTable().lightLevel(state -> 15));
     }
 
     @Override

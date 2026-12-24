@@ -47,11 +47,10 @@ public class AlchemicalLampBlock extends BaseEntityBlock
         return new AlchemicalLampBlockEntity(pPos,pState);
     }
 
-    @Override
-    public void appendHoverText(ItemStack pStack, Item.TooltipContext pContext, List<Component> pTooltip, TooltipFlag pFlag) {
-        super.appendHoverText(pStack, pContext, pTooltip, pFlag);
-        pTooltip.add(Component.translatable("tooltip.lightestlamp.type.alchemical").setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY)));
-        pTooltip.add(Component.translatable("tooltip.lightestlamp.inverted").setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY)));
+    public void appendLampTooltip(java.util.function.Consumer<Component> tooltip) {
+
+        tooltip.accept(Component.translatable("tooltip.lightestlamp.type.alchemical").setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY)));
+        tooltip.accept(Component.translatable("tooltip.lightestlamp.inverted").setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY)));
     }
 
     /**

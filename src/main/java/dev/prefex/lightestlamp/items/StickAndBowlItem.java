@@ -17,21 +17,21 @@ public class StickAndBowlItem extends Item
     }
 
     @Override
-    public ItemStack getCraftingRemainingItem(ItemStack itemStack) {
-        ItemStack stack = itemStack.copy();
-        if (stack.getDamageValue() != stack.getMaxDamage())
-            stack.setDamageValue(stack.getDamageValue()+1);
-        else stack = new ItemStack(Items.BOWL);
-        return stack;
-    }
-
-    @Override
-    public boolean hasCraftingRemainingItem(ItemStack stack) {
-        return true;
-    }
-
-    @Override
-    public boolean hasCraftingRemainingItem() {
-        return true;
+    public net.minecraft.world.item.ItemStackTemplate getCraftingRemainder(net.minecraft.world.item.ItemInstance instance) {
+        ItemStack stack;
+        if (instance instanceof ItemStack itemStack) {
+            stack = itemStack.copy();
+        } else if (instance instanceof net.minecraft.world.item.ItemStackTemplate template) {
+            stack = template.create();
+        } else {
+            stack = new ItemStack(instance.typeHolder(), instance.count());
+            stack.setDamageValue(instance.getOrDefault(net.minecraft.core.component.DataComponents.DAMAGE, 0));
+        }
+        if (stack.getDamageValue() != stack.getMaxDamage()) {
+            stack.setDamageValue(stack.getDamageValue() + 1);
+        } else {
+            stack = new ItemStack(Items.BOWL);
+        }
+        return net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(stack);
     }
 }
