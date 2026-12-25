@@ -5,7 +5,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.prefex.lightestlamp.init.ModMiscs;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
@@ -17,14 +19,15 @@ import net.minecraft.world.item.crafting.RecipeBookCategories;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
+import java.util.Optional;
 
 public record GasCentrifugeRecipe(
         Ingredient filter,
         Ingredient input,
-        ItemStack first,
-        ItemStack second,
-        ItemStack third,
-        ItemStack fourth
+        Optional<ItemStackTemplate> first,
+        Optional<ItemStackTemplate> second,
+        Optional<ItemStackTemplate> third,
+        Optional<ItemStackTemplate> fourth
 ) implements Recipe<GasCentrifugeRecipe.Input> {
     @Override
     public boolean matches(Input input, Level level) {
@@ -33,15 +36,20 @@ public record GasCentrifugeRecipe(
 
     @Override
     public ItemStack assemble(Input input) {
-        return first.copy();
+        return create(first);
     }
 
     public ItemStack[] assemble() {
-        return output().stream().map(ItemStack::copy).toArray(ItemStack[]::new);
+        return output().toArray(ItemStack[]::new);
     }
 
     public List<ItemStack> output() {
-        return List.of(first, second, third, fourth);
+        return List.of(create(first), create(second), create(third), create(fourth));
+    }
+
+    // Recipes are decoded before item components are bound. Create actual stacks at use time.
+    private static ItemStack create(Optional<ItemStackTemplate> template) {
+        return template.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY);
     }
 
     @Override
@@ -89,19 +97,19 @@ public record GasCentrifugeRecipe(
         private static final MapCodec<GasCentrifugeRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Ingredient.CODEC.fieldOf("filter").forGetter(GasCentrifugeRecipe::filter),
                 Ingredient.CODEC.fieldOf("input").forGetter(GasCentrifugeRecipe::input),
-                ItemStack.OPTIONAL_CODEC.optionalFieldOf("first", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::first),
-                ItemStack.OPTIONAL_CODEC.optionalFieldOf("second", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::second),
-                ItemStack.OPTIONAL_CODEC.optionalFieldOf("third", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::third),
-                ItemStack.OPTIONAL_CODEC.optionalFieldOf("fourth", ItemStack.EMPTY).forGetter(GasCentrifugeRecipe::fourth)
+                ItemStackTemplate.CODEC.optionalFieldOf("first").forGetter(GasCentrifugeRecipe::first),
+                ItemStackTemplate.CODEC.optionalFieldOf("second").forGetter(GasCentrifugeRecipe::second),
+                ItemStackTemplate.CODEC.optionalFieldOf("third").forGetter(GasCentrifugeRecipe::third),
+                ItemStackTemplate.CODEC.optionalFieldOf("fourth").forGetter(GasCentrifugeRecipe::fourth)
         ).apply(instance, GasCentrifugeRecipe::new));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, GasCentrifugeRecipe> STREAM_CODEC = StreamCodec.composite(
                 Ingredient.CONTENTS_STREAM_CODEC, GasCentrifugeRecipe::filter,
                 Ingredient.CONTENTS_STREAM_CODEC, GasCentrifugeRecipe::input,
-                ItemStack.OPTIONAL_STREAM_CODEC, GasCentrifugeRecipe::first,
-                ItemStack.OPTIONAL_STREAM_CODEC, GasCentrifugeRecipe::second,
-                ItemStack.OPTIONAL_STREAM_CODEC, GasCentrifugeRecipe::third,
-                ItemStack.OPTIONAL_STREAM_CODEC, GasCentrifugeRecipe::fourth,
+                ByteBufCodecs.optional(ItemStackTemplate.STREAM_CODEC), GasCentrifugeRecipe::first,
+                ByteBufCodecs.optional(ItemStackTemplate.STREAM_CODEC), GasCentrifugeRecipe::second,
+                ByteBufCodecs.optional(ItemStackTemplate.STREAM_CODEC), GasCentrifugeRecipe::third,
+                ByteBufCodecs.optional(ItemStackTemplate.STREAM_CODEC), GasCentrifugeRecipe::fourth,
                 GasCentrifugeRecipe::new
         );
 

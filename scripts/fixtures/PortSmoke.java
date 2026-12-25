@@ -62,7 +62,17 @@ public final class PortSmoke {
                     .map(h -> h.id().identifier().getPath()).collect(Collectors.toSet());
             require(recipes.equals(Set.of("extracted/basic_filter","extracted/neon_filter","extracted/argon_filter",
                     "extracted/krypton_filter","extracted/xenon_filter","extracted/radon_filter")), "Missing/invalid centrifuge recipes: "+recipes);
-            System.out.println("PORT_SMOKE_RECIPES: "+recipes);
+            var allRecipes = event.getServer().getRecipeManager().getRecipes();
+            require(allRecipes.stream().anyMatch(h -> h.id().identifier().toString().equals("minecraft:lanthanum_ingot_from_blasting_raw_lanthanum")),
+                    "Missing lanthanum blasting recipe");
+            var basic = allRecipes.stream().filter(h -> h.id().identifier().toString().equals("lightestlamp:extracted/basic_filter"))
+                    .map(h -> (GasCentrifugeRecipe) h.value()).findFirst().orElseThrow();
+            var outputs = basic.output();
+            require(outputs.get(0).is(dev.prefex.lightestlamp.init.ModItems.NEON_DUST.get())
+                    && outputs.get(1).is(dev.prefex.lightestlamp.init.ModItems.ARGON_DUST.get())
+                    && outputs.get(2).is(dev.prefex.lightestlamp.init.ModItems.KRYPTON_PILE.get())
+                    && outputs.get(3).isEmpty(), "Basic filter outputs changed");
+            System.out.println("PORT_SMOKE_RECIPES: "+recipes+" basic="+outputs);
             if (!reopen) {
                 var chunk=level.getChunkSource().getChunkNow(501,500);
                 require(chunk.getSection(chunk.getSectionIndex(200)).hasOnlyAir(),"Adjacent test section was not empty");

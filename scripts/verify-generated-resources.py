@@ -18,7 +18,7 @@ for folder in ("assets/lightestlamp/blockstates", "assets/lightestlamp/models",
     print(f"{folder}: {len(old)} matching definitions")
 
 for folder in ("data/lightestlamp/recipe", "data/lightestlamp/advancement", "data/lightestlamp/loot_table",
-               "data/minecraft/tags/block"):
+               "data/minecraft/tags/block", "data/minecraft/recipe", "data/minecraft/advancement"):
     old = {p.relative_to(reference / folder) for p in (reference / folder).rglob("*.json")}
     new = {p.relative_to(generated / folder) for p in (generated / folder).rglob("*.json")}
     if old - new:
