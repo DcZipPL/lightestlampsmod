@@ -120,6 +120,18 @@ jobs:
                       }
                       return;
                   }
+                  if (stage.equals("repair") && tick-started==2) {
+                      if (!level.getBlockState(DRY).isAir() || !level.getBlockState(WET).isAir()
+                              || level.getBrightness(LightLayer.BLOCK,DRY)!=15 || level.getBrightness(LightLayer.BLOCK,WET)!=15)
+                          throw new IllegalStateException("Expected persistent light after reinstall");
+                      // Simulate placing an opaque block in the former source, waiting, and breaking it.
+                      level.setBlockAndUpdate(DRY, Blocks.STONE.defaultBlockState());
+                      level.setBlockAndUpdate(WET, Blocks.STONE.defaultBlockState());
+                  }
+                  if (stage.equals("repair") && tick-started==21) {
+                      level.removeBlock(DRY,false);
+                      level.removeBlock(WET,false);
+                  }
                   if (tick-started==1 || tick-started==20 || tick-started==100) {
                       String dryId = BuiltInRegistries.BLOCK.getKey(level.getBlockState(DRY).getBlock()).toString();
                       String wetId = BuiltInRegistries.BLOCK.getKey(level.getBlockState(WET).getBlock()).toString();
@@ -133,6 +145,14 @@ jobs:
                           if ((stage.equals("direct") || stage.equals("directRestart")) &&
                                   (!dryId.equals("minecraft:air") || !wetId.equals("minecraft:water") || !water || dryLight!=0 || wetLight!=0))
                               throw new IllegalStateException("Direct upgrade failed orphan cleanup");
+                          if (stage.equals("repair") || stage.equals("repairRestart")) {
+                              int dryAround=level.getBrightness(LightLayer.BLOCK,DRY.east(4));
+                              int wetAround=level.getBrightness(LightLayer.BLOCK,WET.above(4));
+                              System.out.println("ORPHAN_REPAIR_NEIGHBORS: dry="+dryAround+" wet="+wetAround);
+                              if (!dryId.equals("minecraft:air") || !wetId.equals("minecraft:air") || dryLight!=0 || wetLight!=0
+                                      || dryAround!=0 || wetAround!=0)
+                                  throw new IllegalStateException("Vanilla block replacement did not clear ghost light");
+                          }
                           System.out.println("ORPHAN_FINISHED: "+stage);
                           event.getServer().halt(false);
                       }
@@ -233,6 +253,8 @@ jobs:
           cp "$harness/released.jar" "$harness/run/mods/lightestlamp.jar"
           run_fixture reinstall
           run_fixture reinstallRestart
+          run_fixture repair
+          run_fixture repairRestart
           grep -h 'ORPHAN_OBSERVATION:.*elapsed=100' evidence/*.log
       - uses: actions/upload-artifact@v7
         if: always()
