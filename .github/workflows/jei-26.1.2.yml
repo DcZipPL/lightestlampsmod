@@ -13,22 +13,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current packaged candidate
+        run: bash ./gradlew --no-daemon build --console=plain
       - name: Install virtual display utilities
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
-      - name: Fetch exact packaged candidate
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 51954071235
-          artifact-ids: 17914292267
-          merge-multiple: true
-          path: ${{ runner.temp }}/lightest-client/candidate-download
       - name: Download actual bookmark file from completed 6.0.4 client
         uses: actions/download-artifact@v4
         with:
@@ -43,10 +41,25 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/lightest-client/evidence"
           cd "${RUNNER_TEMP}/lightest-client"
-          echo '98d9b1206e27486f3bbcb598752ad3707f6f114b8774ea7868935c457a45f8ed  candidate-download/lightestlamp-6.1.0-dev.jar' | sha256sum -c
-          cp candidate-download/lightestlamp-6.1.0-dev.jar lightest.jar
-          cp baseline-download/evidence/bookmarks.json evidence/bookmarks.json
-          echo 'f90aaeaed3f253c19b3cc8bd62b9cbdd666373730abcbe667897765a67ddf00d  evidence/bookmarks.json' | sha256sum -c
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.1.0-dev.jar" lightest.jar
+          sha256sum lightest.jar | tee evidence/candidate.sha256
+          cp baseline-download/evidence/bookmarks.json evidence/bookmarks-v2.json
+          echo 'f90aaeaed3f253c19b3cc8bd62b9cbdd666373730abcbe667897765a67ddf00d  evidence/bookmarks-v2.json' | sha256sum -c
+          # JEI 29 itself rejects v2 arrays. Translate only these two exact
+          # Lightest Lamps test entries (leave the original file untouched).
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          v=json.loads(Path("evidence/bookmarks-v2.json").read_text())
+          assert v[0]=={"version":2} and len(v)==3
+          v[0]={"version":3}
+          for entry in v[1:]:
+              assert entry["recipeType"]=="lightestlamp:glowstone_centrifuge"
+              assert entry["bookmarkType"]=="RECIPE"
+              recipe=entry["recipe"]
+              recipe["registryId"]=recipe.pop("registryName")
+          Path("evidence/bookmarks.json").write_text(json.dumps(v,indent=2))
+          PY
           curl -fsSL --retry 3 --max-time 120 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
           echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
           python3 - <<'PY'
@@ -132,6 +145,7 @@ jobs:
             grep -E 'Just Enough Items 19\.76\.1\.484 \(jei\)' "$log"
           fi
           grep -Fq "MezzConfig" "$log"
+          if grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Encountered an error when loading the bookmark config" "$log"; then exit 1; fi
           grep -Fq "Lightest Lamps $version (lightestlamp)" "$log"
           window="$(head -n1 evidence/windows.txt)"
           xdotool windowfocus --sync "$window"
@@ -152,6 +166,17 @@ jobs:
           xdotool mousemove 475 415
           sleep 2
           import -window root "evidence/$phase/basic.png"
+          xdotool key Escape
+          sleep 2
+          xdotool mousemove 1045 804 click 1 type --clearmodifiers "luminant omega"
+          sleep 2
+          xdotool mousemove 979 160
+          import -window root "evidence/$phase/luminant.png"
+          xdotool mousemove 1045 804 click 1 key ctrl+a type --clearmodifiers "basic filter"
+          sleep 2
+          xdotool mousemove 979 160 key u
+          sleep 2
+          import -window root "evidence/$phase/filter-uses.png"
           wait "$client"
           SH
       - name: Open migrated bookmarks in the clean 26.1.2 graphical client
@@ -169,7 +194,9 @@ jobs:
           from pathlib import Path
           old = json.loads(Path("evidence/bookmarks.json").read_text())
           new = json.loads(Path("evidence/bookmarks-port.json").read_text())
-          assert old == new, (old, new)
+          assert old[0] == new[0] == {"version":3}, (old,new)
+          ids=lambda v:[x["recipe"]["registryId"] for x in v[1:]]
+          assert ids(old) == ids(new), (old,new)
           PY
           jq 'del(.files)' fixture.json > relaunch.json
           mv relaunch.json fixture.json

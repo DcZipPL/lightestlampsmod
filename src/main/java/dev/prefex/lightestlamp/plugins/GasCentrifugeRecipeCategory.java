@@ -61,7 +61,7 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
     }
 
     @Override
-    public @NotNull Identifier getRegistryName(GasCentrifugeJeiRecipe view) {
+    public @NotNull Identifier getIdentifier(GasCentrifugeJeiRecipe view) {
         return view.id();
     }
 

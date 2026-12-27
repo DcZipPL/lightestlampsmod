@@ -22,8 +22,8 @@ class GasCentrifugeRecipeIdentityTest {
         var basic = GasCentrifugeJeiRecipe.fromHolder(new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, basicId), recipe));
         var neon = GasCentrifugeJeiRecipe.fromHolder(new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, neonId), recipe));
 
-        assertEquals(basicId, category.getRegistryName(basic));
-        assertEquals(neonId, category.getRegistryName(neon));
-        assertNotEquals(category.getRegistryName(basic), category.getRegistryName(neon));
+        assertEquals(basicId, category.getIdentifier(basic));
+        assertEquals(neonId, category.getIdentifier(neon));
+        assertNotEquals(category.getIdentifier(basic), category.getIdentifier(neon));
     }
 }
