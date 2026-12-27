@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "lightestlamp:item/luminant_overlay",
+      "sprite": "lightestlamp:block/luminant_overlay"
+    }
+  ]
+}

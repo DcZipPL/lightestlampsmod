@@ -43,6 +43,26 @@ jobs:
           cd "${RUNNER_TEMP}/lightest-client"
           cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.1.0-dev.jar" lightest.jar
           sha256sum lightest.jar | tee evidence/candidate.sha256
+          # Assert the packaged models and original texture are in the same atlas.
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("lightest.jar") as z:
+              names=z.namelist()
+              assert len(names)==len(set(names)), "duplicate packaged members"
+              read=lambda name: json.loads(z.read(name))
+              prefix="assets/lightestlamp/"
+              atlas=read("assets/minecraft/atlases/blocks.json")
+              assert {"type":"minecraft:single","resource":"lightestlamp:item/luminant_overlay","sprite":"lightestlamp:block/luminant_overlay"} in atlas["sources"]
+              assert prefix+"textures/item/luminant_overlay.png" in names
+              models=[read(n) for n in names if n.startswith(prefix+"models/item/luminant_") and n.endswith(".json")]
+              lamps=[m for m in models if m.get("parent")=="lightestlamp:item/luminant_lamp_template"]
+              assert len(lamps)==13
+              for m in lamps:
+                  assert m["textures"]["base"].startswith("lightestlamp:block/")
+                  assert m["textures"]["overlay"]=="lightestlamp:block/luminant_overlay"
+              template=read(prefix+"models/item/luminant_lamp_template.json")
+              assert all(f["uv"]==[0,0,16,16] for f in template["elements"][1]["faces"].values())
+          PY
           cp baseline-download/evidence/bookmarks.json evidence/bookmarks-v2.json
           echo 'f90aaeaed3f253c19b3cc8bd62b9cbdd666373730abcbe667897765a67ddf00d  evidence/bookmarks-v2.json' | sha256sum -c
           # JEI 29 itself rejects v2 arrays. Translate only these two exact
@@ -145,7 +165,10 @@ jobs:
             grep -E 'Just Enough Items 19\.76\.1\.484 \(jei\)' "$log"
           fi
           grep -Fq "MezzConfig" "$log"
-          if grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Encountered an error when loading the bookmark config" "$log"; then exit 1; fi
+          # Collect independent diagnostics even if either visual gate fails.
+          grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Missing sprite: .*luminant_overlay" "$log" > "evidence/$phase/model-errors.txt" || true
+          grep -E "Encountered an error when loading the bookmark config" "$log" > "evidence/$phase/bookmark-errors.txt" || true
+          timeout 60 bash -c 'until grep -Fq "Starting JEI took" "$2"; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client" "$log"
           grep -Fq "Lightest Lamps $version (lightestlamp)" "$log"
           window="$(head -n1 evidence/windows.txt)"
           xdotool windowfocus --sync "$window"
@@ -153,7 +176,19 @@ jobs:
           xdotool key e
           sleep 3
           import -window root "evidence/$phase/inventory.png"
-          # Left click a recipe bookmark, capture the whole recipe and filter tooltip.
+          # Capture Luminant independently before trying the migrated bookmarks.
+          xdotool mousemove 1045 804 click 1 type --clearmodifiers "luminant omega"
+          sleep 2
+          xdotool mousemove 979 160
+          import -window root "evidence/$phase/luminant.png"
+          xdotool mousemove 1045 804 click 1 key ctrl+a type --clearmodifiers "basic filter"
+          sleep 2
+          xdotool mousemove 979 160 key u
+          sleep 2
+          import -window root "evidence/$phase/filter-uses.png"
+          xdotool key Escape
+          sleep 2
+          # Click bookmark entries and capture recipe/filter tooltips.
           xdotool mousemove 85 160 click 1
           sleep 2
           xdotool mousemove 475 415
@@ -166,18 +201,9 @@ jobs:
           xdotool mousemove 475 415
           sleep 2
           import -window root "evidence/$phase/basic.png"
-          xdotool key Escape
-          sleep 2
-          xdotool mousemove 1045 804 click 1 type --clearmodifiers "luminant omega"
-          sleep 2
-          xdotool mousemove 979 160
-          import -window root "evidence/$phase/luminant.png"
-          xdotool mousemove 1045 804 click 1 key ctrl+a type --clearmodifiers "basic filter"
-          sleep 2
-          xdotool mousemove 979 160 key u
-          sleep 2
-          import -window root "evidence/$phase/filter-uses.png"
           wait "$client"
+          grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Missing sprite: .*luminant_overlay" "$log" > "evidence/$phase/model-errors.txt" || true
+          grep -E "Encountered an error when loading the bookmark config" "$log" > "evidence/$phase/bookmark-errors.txt" || true
           SH
       - name: Open migrated bookmarks in the clean 26.1.2 graphical client
         shell: bash
@@ -202,6 +228,18 @@ jobs:
           mv relaunch.json fixture.json
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port-restart 6.1.0-dev
           cmp evidence/bookmarks-port.json "$instance/$bookmarks"
+          failures=0
+          for phase in port port-restart; do
+            for kind in model bookmark; do
+              errors="evidence/$phase/$kind-errors.txt"
+              if [[ -s "$errors" ]]; then
+                echo "::error::$phase $kind diagnostics failed"
+                cat "$errors"
+                failures=1
+              fi
+            done
+          done
+          exit "$failures"
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v7

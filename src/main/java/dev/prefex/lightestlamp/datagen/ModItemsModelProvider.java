@@ -54,7 +54,7 @@ public final class ModItemsModelProvider implements DataProvider {
                     String base = path.substring("luminant_".length());
                     itemModel = model(id("item/luminant_lamp_template").toString(), Map.of(
                             "base", id("block/" + base).toString(),
-                            "overlay", id("item/luminant_overlay").toString()));
+                            "overlay", id("block/luminant_overlay").toString()));
                 } else {
                     itemModel = model(id("block/" + path).toString(), Map.of());
                 }
