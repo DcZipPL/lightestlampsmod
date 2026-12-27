@@ -1,11 +1,14 @@
 package dev.prefex.lightestlamp.gametest;
 
 import dev.prefex.lightestlamp.init.ModBlocks;
+import dev.prefex.lightestlamp.init.ModItems;
 import dev.prefex.lightestlamp.machine.gascentrifuge.GasCentrifugeBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
@@ -21,9 +24,11 @@ public final class WorldUpgrade {
     private static final BlockPos WET = new BlockPos(8648,200,8648);
     private static final BlockPos KEEP = new BlockPos(8968,200,8968);
     private static final BlockPos MACHINE = new BlockPos(9288,200,9288);
+    private static final BlockPos PROCESSOR = MACHINE.above(4);
     private static final int[][] FORCED = {{520,520},{540,540},{560,560},{580,580}};
     private final String stage = System.getProperty("fixture.stage");
     private int tick, ready, started;
+    private boolean processed;
 
     public WorldUpgrade() { NeoForge.EVENT_BUS.addListener(this::tick); }
     private static void require(boolean value,String msg) {
@@ -84,7 +89,34 @@ public final class WorldUpgrade {
             return;
         }
         int elapsed=tick-started;
+        if (!stage.equals("restart") && elapsed==1) {
+            require(over.setBlockAndUpdate(PROCESSOR,ModBlocks.GLOWSTONE_CENTRIFUGE.get().defaultBlockState()),"Processing machine placement");
+            var processor=(GasCentrifugeBlockEntity)over.getBlockEntity(PROCESSOR);
+            require(processor!=null,"Missing processing machine");
+            processor.getEnergyStorage().setEnergy(19200);
+            processor.setLiquidMode(2);
+            processor.setItem(0,new ItemStack(ModItems.BASIC_FILTER.get()));
+            processor.setItem(1,new ItemStack(Items.GLOWSTONE_DUST,2));
+            processor.setChanged();
+        }
+        if (!stage.equals("restart") && elapsed>1 && !processed) {
+            var processor=(GasCentrifugeBlockEntity)over.getBlockEntity(PROCESSOR);
+            require(processor!=null,"Missing processing machine");
+            if (!processor.getItem(2).isEmpty()) {
+                require(processor.getItem(2).is(ModItems.NEON_DUST.get())&&processor.getItem(2).getCount()==1
+                        &&processor.getItem(3).is(ModItems.ARGON_DUST.get())&&processor.getItem(3).getCount()==1
+                        &&processor.getItem(4).is(ModItems.KRYPTON_PILE.get())&&processor.getItem(4).getCount()==1
+                        &&processor.getItem(5).isEmpty(),"Unexpected actual recipe output");
+                require(processor.getItem(0).getDamageValue()==1 && processor.getItem(1).getCount()==1,"Filter/fuel usage differs");
+                System.out.println("CENTRIFUGE_PARITY: ticks="+(elapsed-1)+" energy="+processor.getEnergyStorage().getEnergyStored()
+                        +" fuel="+processor.getItem(1).getCount()+" damage="+processor.getItem(0).getDamageValue());
+                processed=true;
+                over.removeBlock(PROCESSOR,false);
+            }
+            require(elapsed<120 || processed,"No completed centrifuge cycle");
+        }
         if (elapsed==320 && !stage.equals("restart")) {
+            require(processed,"Processing fixture incomplete");
             boolean dry=lit(over,DRY), wet=lit(over,WET)&&water(over,WET.east(3)),
                     other=lit(over,KEEP), dimension=lit(nether,DRY);
             var machine=(GasCentrifugeBlockEntity)over.getBlockEntity(MACHINE);
