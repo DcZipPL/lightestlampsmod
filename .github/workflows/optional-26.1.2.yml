@@ -1,0 +1,44 @@
+name: 26.1.2 optional integration checks
+on:
+  push:
+    branches:
+      - '26.1.2'
+    paths:
+      - '.github/workflows/optional-26.1.2.yml'
+      - 'scripts/run-optional-smoke.sh'
+      - 'scripts/fixtures/MekanismSmoke.java'
+      - 'scripts/fixtures/KubeJSSmoke.java'
+      - 'src/main/resources/data/lightestlamp/recipe/compat/mekanism/**'
+      - 'src/main/java/dev/prefex/lightestlamp/plugins/LightestLampKubeJSPlugin.java'
+permissions:
+  contents: read
+jobs:
+  integrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        integration: [mekanism, kubejs]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current actual candidate
+        run: bash ./gradlew --no-daemon build --console=plain
+      - name: Isolated optional mod fixture
+        env:
+          INTEGRATION: ${{ matrix.integration }}
+        run: bash scripts/run-optional-smoke.sh "$INTEGRATION"
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: optional-${{ matrix.integration }}-evidence
+          path: optional-smoke-evidence/
+          if-no-files-found: warn
