@@ -5,6 +5,7 @@ on:
       - '26.1.2'
     paths:
       - '.github/workflows/dedicated-jei-26.1.2.yml'
+      - 'scripts/fixtures/DedicatedJeiProbe.java'
 permissions:
   contents: read
   actions: read
@@ -162,29 +163,8 @@ jobs:
             send 'give LightestTest lightestlamp:basic_filter'
             sleep 2
           }
-          recipe() {
-            local phase="$1"
-            xdotool key e
-            sleep 2
-            xdotool mousemove 397 605 key u
-            sleep 2
-            import -window root "evidence/$phase-uses.png"
-            # Basic Filter Uses lists Anvil, Grindstone, and Glowstone Centrifuge.
-            xdotool mousemove 529 160 click 1
-            sleep 2
-            xdotool mousemove 940 740
-            import -window root "evidence/$phase-slots.png"
-            xdotool mousemove 723 368
-            sleep 2
-            import -window root "evidence/$phase-output.png"
-            xdotool key Escape
-            sleep 1
-            xdotool key e
-            sleep 1
-          }
           launch first
           grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=minecraft:diamond count=7' evidence/first-client.log
-          recipe before-reload
           jq '.first={"id":"minecraft:emerald","count":3}' server/world/datapacks/fixture-override/data/lightestlamp/recipe/extracted/basic_filter.json > evidence/override-second.json
           cp evidence/override-second.json server/world/datapacks/fixture-override/data/lightestlamp/recipe/extracted/basic_filter.json
           starts="$(grep -c 'Starting JEI took' evidence/first-client.log)"
@@ -192,7 +172,6 @@ jobs:
           timeout 45 bash -c 'until [[ $(grep -c "Starting JEI took" evidence/first-client.log || true) -gt "$1" ]]; do kill -0 "$2" || exit 1; sleep 1; done' waiter "$starts" "$client_pid"
           sleep 3
           grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=minecraft:emerald count=3' evidence/first-client.log
-          recipe after-reload
           wait "$client_pid"
           send 'datapack disable "file/fixture-override"'
           sleep 5
@@ -200,7 +179,6 @@ jobs:
           sleep 1
           launch reconnect
           grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=lightestlamp:neon_dust count=1' evidence/reconnect-client.log
-          recipe after-reconnect
           send 'tp LightestTest 0.5 200 3.5 180 0'
           sleep 3
           import -window root evidence/machine-aim.png
@@ -216,23 +194,7 @@ jobs:
           send 'data get block 0 201 0 OperatingMode'
           sleep 2
           grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
-          grep -Eq 'has the following block data: 1
-          wait "$client_pid"
-          SH
-      - name: Join, reload server-only data, reconnect and inspect machine
-        shell: bash
-        run: |
-          cd "$RUNNER_TEMP/dedicated-jei"
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
-      - name: Upload diagnostics for manual visual verification
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dedicated-jei-26.1.2-evidence
-          path: ${{ runner.temp }}/dedicated-jei/evidence/
-          retention-days: 7
-          if-no-files-found: warn
- <(tail -n1 evidence/modes.txt)
+          grep -Eq 'has the following block data: 1$' <(tail -n1 evidence/modes.txt)
           wait "$client_pid"
           SH
       - name: Join, reload server-only data, reconnect and inspect machine
