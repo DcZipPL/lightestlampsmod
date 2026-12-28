@@ -2,6 +2,7 @@ package dev.prefex.lightestlamp.gametest;
 
 import dev.prefex.lightestlamp.init.ModBlocks;
 import dev.prefex.lightestlamp.init.ModMiscs;
+import dev.prefex.lightestlamp.init.ModItems;
 import dev.prefex.lightestlamp.machine.gascentrifuge.GasCentrifugeBlockEntity;
 import dev.prefex.lightestlamp.machine.gascentrifuge.GasCentrifugeRecipe;
 import net.minecraft.core.BlockPos;
@@ -9,6 +10,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -23,8 +27,10 @@ public final class PortSmoke {
     private static final BlockPos ORDINARY = new BlockPos(8328,200,8328);
     private static final BlockPos LUMINANT = new BlockPos(8648,200,8648);
     private static final BlockPos MACHINE = new BlockPos(8664,200,8648);
+    private static final BlockPos TRANSFER = MACHINE.above(4);
     private static final int[][] FORCED = {{500,500},{501,500},{520,520},{540,540},{541,540}};
     private int tick, ready, started;
+    private boolean transferChecked;
     private final boolean reopen = Boolean.getBoolean("fixture.reopen");
 
     public PortSmoke() {
@@ -93,11 +99,70 @@ public final class PortSmoke {
                 }
                 require(machine.getEnergyStorage().getEnergyStored()==1000,"Probe did not roll back");
                 machine.setChanged();
+                require(level.setBlockAndUpdate(TRANSFER,ModBlocks.GLOWSTONE_CENTRIFUGE.get().defaultBlockState()),"Transfer fixture placement");
+                var transfer=(GasCentrifugeBlockEntity)level.getBlockEntity(TRANSFER);
+                require(transfer!=null,"Missing transfer fixture");
+                transfer.getEnergyStorage().setEnergy(19200);
+                transfer.setLiquidMode(2);
+                var top=level.getCapability(Capabilities.Item.BLOCK,TRANSFER,Direction.UP);
+                var bottom=level.getCapability(Capabilities.Item.BLOCK,TRANSFER,Direction.DOWN);
+                require(top!=null && top.size()==2 && bottom!=null && bottom.size()==4,"Sided item capabilities");
+                var filter=ItemResource.of(ModItems.BASIC_FILTER.get());
+                var fuel=ItemResource.of(Items.GLOWSTONE_DUST);
+                try(var tx=Transaction.openRoot()) {
+                    require(top.insert(0,fuel,1,tx)==0 && bottom.insert(0,filter,1,tx)==0,"Invalid sided insertion");
+                    require(top.insert(0,filter,1,tx)==1 && top.insert(1,fuel,2,tx)==2,"Input insertion probe");
+                }
+                require(transfer.getItem(0).isEmpty() && transfer.getItem(1).isEmpty(),"Input rollback");
+                try(var tx=Transaction.openRoot()) {
+                    require(top.insert(0,filter,1,tx)==1 && top.insert(1,fuel,2,tx)==2,"Committed input");
+                    tx.commit();
+                }
             }
             return;
         }
         int elapsed=tick-started;
+        if (!reopen && elapsed==10) {
+            var transfer=(GasCentrifugeBlockEntity)level.getBlockEntity(TRANSFER);
+            require(transfer!=null,"Missing active fixture");
+            int progress=transfer.furnaceData.get(2), total=transfer.furnaceData.get(3);
+            require(progress>0 && progress<total,"Fixture not actively processing: "+progress+"/"+total);
+            var side=level.getCapability(Capabilities.Item.BLOCK,TRANSFER,Direction.NORTH);
+            require(side!=null && side.size()==2,"Side capability missing");
+            var filter=ItemResource.of(transfer.getItem(0));
+            try(var tx=Transaction.openRoot()) {
+                require(side.extract(0,filter,1,tx)==1 && transfer.getItem(0).isEmpty(),"Filter extraction probe");
+                require(transfer.furnaceData.get(2)==0,"Filter extraction did not reset progress");
+            }
+            require(filter.matches(transfer.getItem(0)) && transfer.furnaceData.get(2)==progress
+                    && transfer.furnaceData.get(3)==total,"Filter rollback lost active progress");
+            System.out.println("PORT_SMOKE_ITEM_ROLLBACK: progress="+progress+" total="+total);
+        }
+        if (!reopen && elapsed>10 && !transferChecked) {
+            var transfer=(GasCentrifugeBlockEntity)level.getBlockEntity(TRANSFER);
+            require(transfer!=null,"Missing output fixture");
+            if (!transfer.getItem(2).isEmpty()) {
+                require(elapsed==40,"Rollback delayed active cycle: "+elapsed);
+                require(transfer.getItem(2).is(ModItems.NEON_DUST.get()) && transfer.getItem(2).getCount()==1,"Wrong output");
+                var bottom=level.getCapability(Capabilities.Item.BLOCK,TRANSFER,Direction.DOWN);
+                var output=ItemResource.of(transfer.getItem(2));
+                try(var tx=Transaction.openRoot()) {
+                    require(bottom.extract(0,output,1,tx)==1 && transfer.getItem(2).isEmpty(),"Output extraction probe");
+                }
+                require(output.matches(transfer.getItem(2)) && transfer.getItem(2).getCount()==1,"Output rollback");
+                try(var tx=Transaction.openRoot()) {
+                    require(bottom.extract(0,output,1,tx)==1,"Output committed");
+                    tx.commit();
+                }
+                require(transfer.getItem(2).isEmpty(),"Committed output not removed");
+                transferChecked=true;
+                System.out.println("PORT_SMOKE_ITEM_TRANSFER: committed=true rollback=true ticks="+elapsed);
+                level.removeBlock(TRANSFER,false);
+            }
+            require(elapsed<120 || transferChecked,"Transfer fixture never produced output");
+        }
         if (!reopen && elapsed==200) {
+            require(transferChecked,"Sided transfer checks incomplete");
             boolean ordinaryDark=!managed(level,ORDINARY.east(3)) && level.getBrightness(LightLayer.BLOCK,ORDINARY.east(3))==0;
             boolean bright=managed(level,LUMINANT.east(3)) && level.getBrightness(LightLayer.BLOCK,LUMINANT.east(3))==15;
             boolean edge=managed(level,EDGE.east(3)) && level.getBrightness(LightLayer.BLOCK,EDGE.east(3))==15;

@@ -50,6 +50,8 @@ TOML
 printf 'eula=true\n' >"$harness/run/eula.txt"
 printf '%s\n' 'level-type=minecraft:flat' 'generate-structures=false' 'online-mode=true' 'server-ip=127.0.0.1' 'server-port=25575' 'view-distance=3' 'simulation-distance=3' >"$harness/run/server.properties"
 timeout 360 bash ./gradlew --no-daemon -p "$harness" runServer |& tee port-smoke-evidence/initial.log
+grep -F 'PORT_SMOKE_ITEM_ROLLBACK: progress=' port-smoke-evidence/initial.log
+grep -F 'PORT_SMOKE_ITEM_TRANSFER: committed=true rollback=true ticks=40' port-smoke-evidence/initial.log
 grep -F 'PORT_SMOKE_LIGHT: ordinaryDark=true luminantBright=true emptyAdjacentLit=true' port-smoke-evidence/initial.log
 grep -F 'PORT_SMOKE_RESULT: reopen=false removed=true unrelatedLamp=true power=true' port-smoke-evidence/initial.log
 timeout 360 bash ./gradlew --no-daemon -p "$harness" -PfixtureReopen=true runServer |& tee port-smoke-evidence/reopen.log
