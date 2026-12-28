@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -72,12 +75,50 @@ jobs:
             printf 'eula=true\n' > eula.txt
             printf 'server-ip=127.0.0.1\nserver-port=25579\nonline-mode=false\nlevel-name=world\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\ngamemode=creative\n' > server.properties
           )
+          # Compile a test-only JEI observer against the exact product and JEI JARs.
+          mkdir -p probe/src/main/java/dev/prefex/lightestlamp/gametest probe/src/main/resources/META-INF
+          cp "$GITHUB_WORKSPACE/settings.gradle" probe/settings.gradle
+          cp "$GITHUB_WORKSPACE/scripts/fixtures/DedicatedJeiProbe.java" probe/src/main/java/dev/prefex/lightestlamp/gametest/
+          cat > probe/build.gradle <<'GRADLE'
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.151'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+          neoForge { version = '26.1.2.130' }
+          dependencies { compileOnly files('../lightest.jar','../jei.jar') }
+          GRADLE
+          cat > probe/src/main/resources/META-INF/neoforge.mods.toml <<'TOML'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+          clientSideOnly=true
+          [[mods]]
+          modId="lightestlamp_jei_probe"
+          version="1.0"
+          displayName="Lightest Lamps dedicated JEI probe"
+          displayTest="IGNORE_SERVER_VERSION"
+          [[dependencies.lightestlamp_jei_probe]]
+          modId="lightestlamp"
+          type="required"
+          versionRange="[6,)"
+          ordering="AFTER"
+          side="CLIENT"
+          [[dependencies.lightestlamp_jei_probe]]
+          modId="jei"
+          type="required"
+          versionRange="[29,)"
+          ordering="AFTER"
+          side="CLIENT"
+          TOML
+          bash "$GITHUB_WORKSPACE/gradlew" --no-daemon -p "$PWD/probe" jar --console=plain
+          cp probe/build/libs/*.jar probe.jar
           printf 'guiScale:3\n' > fixture-options.txt
           cat > fixture.json <<'JSON'
           {
             "name":"lightest-dedicated-jei",
             "targets":[{"minecraft":"26.1.2","loader":"neoforge","loaderVersion":"26.1.2.130"}],
-            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"},{"path":"mezz.jar","match":"always"}],
+            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"},{"path":"mezz.jar","match":"always"},{"path":"probe.jar","match":"always"}],
             "files":[{"from":"fixture-options.txt","to":"options.txt"}],
             "game":{"args":["--quickPlayMultiplayer","127.0.0.1:25579"]},
             "jvm":{"memoryMb":2560},
@@ -142,6 +183,7 @@ jobs:
             sleep 1
           }
           launch first
+          grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=minecraft:diamond count=7' evidence/first-client.log
           recipe before-reload
           jq '.first={"id":"minecraft:emerald","count":3}' server/world/datapacks/fixture-override/data/lightestlamp/recipe/extracted/basic_filter.json > evidence/override-second.json
           cp evidence/override-second.json server/world/datapacks/fixture-override/data/lightestlamp/recipe/extracted/basic_filter.json
@@ -149,6 +191,7 @@ jobs:
           send 'reload'
           timeout 45 bash -c 'until [[ $(grep -c "Starting JEI took" evidence/first-client.log || true) -gt "$1" ]]; do kill -0 "$2" || exit 1; sleep 1; done' waiter "$starts" "$client_pid"
           sleep 3
+          grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=minecraft:emerald count=3' evidence/first-client.log
           recipe after-reload
           wait "$client_pid"
           send 'datapack disable "file/fixture-override"'
@@ -156,6 +199,7 @@ jobs:
           send 'datapack list enabled'
           sleep 1
           launch reconnect
+          grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=lightestlamp:neon_dust count=1' evidence/reconnect-client.log
           recipe after-reconnect
           send 'tp LightestTest 0.5 200 3.5 180 0'
           sleep 3
@@ -172,6 +216,23 @@ jobs:
           send 'data get block 0 201 0 OperatingMode'
           sleep 2
           grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
+          grep -Eq 'has the following block data: 1
+          wait "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.1.2-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
+ <(tail -n1 evidence/modes.txt)
           wait "$client_pid"
           SH
       - name: Join, reload server-only data, reconnect and inspect machine
