@@ -31,6 +31,9 @@ meta_dir="$harness/src/main/resources/META-INF"
 mkdir -p "$java_dir" "$meta_dir" "$harness/run/mods" port-smoke-evidence
 cp scripts/fixtures/PortSmoke.java "$java_dir/"
 cp "$candidate" "$harness/run/mods/lightestlamp.jar"
+if [[ -n "${SCALABLELUX_JAR:-}" ]]; then
+    cp "$(realpath "$SCALABLELUX_JAR")" "$harness/run/mods/scalablelux.jar"
+fi
 sha256sum "$candidate" | tee port-smoke-evidence/candidate.sha256
 cat >"$meta_dir/neoforge.mods.toml" <<'TOML'
 modLoader="javafml"
