@@ -6,7 +6,9 @@ import dev.prefex.lightestlamp.machine.gascentrifuge.GasCentrifugeRecipe;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -37,11 +39,13 @@ public record GasCentrifugeRecipeCategory(IGuiHelper guiHelper) implements IReci
         return 70;
     }
 
+    // JEI 29 renders extras after slots; this texture is the slot background.
     @Override
-    public void createRecipeExtras(IRecipeExtrasBuilder builder, GasCentrifugeJeiRecipe view, IFocusGroup focuses) {
-        builder.addDrawable(guiHelper.createDrawable(
+    public void draw(GasCentrifugeJeiRecipe view, IRecipeSlotsView slots, GuiGraphicsExtractor graphics,
+                     double mouseX, double mouseY) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED,
                 Identifier.fromNamespaceAndPath(Util.MOD_ID, "textures/gui/container/gas_centrifuge.png"),
-                8, 8, 142, 70), 0, 0);
+                0, 0, 8, 8, getWidth(), getHeight(), 256, 256);
     }
 
     @Override

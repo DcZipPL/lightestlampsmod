@@ -173,17 +173,28 @@ jobs:
           window="$(head -n1 evidence/windows.txt)"
           xdotool windowfocus --sync "$window"
           sleep 10
+          # Give exact registered items in the disposable creative world.
+          # Translated names intentionally do not contain "Luminant" or "Basic".
+          command() {
+            xdotool key slash
+            sleep 0.4
+            xdotool type --clearmodifiers "$1"
+            xdotool key Return
+            sleep 1
+          }
+          command "clear @s"
+          command "give @s lightestlamp:luminant_omega_lamp"
+          command "give @s lightestlamp:basic_filter"
           xdotool key e
           sleep 3
           import -window root "evidence/$phase/inventory.png"
-          # Capture Luminant independently before trying the migrated bookmarks.
-          xdotool mousemove 1045 804 click 1 type --clearmodifiers "luminant omega"
-          sleep 2
-          xdotool mousemove 979 160
+          xdotool mousemove 397 605
+          sleep 1
           import -window root "evidence/$phase/luminant.png"
-          xdotool mousemove 1045 804 click 1 key ctrl+a type --clearmodifiers "basic filter"
-          sleep 2
-          xdotool mousemove 979 160 key u
+          xdotool mousemove 451 605
+          sleep 1
+          import -window root "evidence/$phase/filter-item.png"
+          xdotool key u
           sleep 2
           import -window root "evidence/$phase/filter-uses.png"
           xdotool key Escape
@@ -191,6 +202,9 @@ jobs:
           # Click bookmark entries and capture recipe/filter tooltips.
           xdotool mousemove 85 160 click 1
           sleep 2
+          xdotool mousemove 940 740
+          sleep 1
+          import -window root "evidence/$phase/neon-slots.png"
           xdotool mousemove 475 415
           sleep 2
           import -window root "evidence/$phase/neon.png"
@@ -198,9 +212,15 @@ jobs:
           sleep 2
           xdotool mousemove 139 160 click 1
           sleep 2
+          xdotool mousemove 940 740
+          sleep 1
+          import -window root "evidence/$phase/basic-slots.png"
           xdotool mousemove 475 415
           sleep 2
           import -window root "evidence/$phase/basic.png"
+          xdotool mousemove 723 368
+          sleep 1
+          import -window root "evidence/$phase/basic-output.png"
           wait "$client"
           grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Missing sprite: .*luminant_overlay" "$log" > "evidence/$phase/model-errors.txt" || true
           grep -E "Encountered an error when loading the bookmark config" "$log" > "evidence/$phase/bookmark-errors.txt" || true
