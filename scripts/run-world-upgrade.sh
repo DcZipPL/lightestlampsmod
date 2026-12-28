@@ -70,11 +70,6 @@ else
   run_fixture upgrade
   grep -F 'WORLD_MIGRATION_READY: stage=upgrade dry=true wet=true retained=true nether=true power=true' "$evidence/upgrade.log"
   grep -F 'WORLD_MIGRATION_DONE: stage=upgrade dry=true wet=true retained=true nether=true power=true' "$evidence/upgrade.log"
-  for mode in seed upgrade; do
-    grep -o 'CENTRIFUGE_PARITY: ticks=[0-9]* energy=[0-9]* fuel=[0-9]* damage=[0-9]*' "$evidence/$mode.log" | sort -u > "$evidence/$mode-centrifuge.txt"
-    test -s "$evidence/$mode-centrifuge.txt"
-  done
-  diff -u "$evidence/seed-centrifuge.txt" "$evidence/upgrade-centrifuge.txt"
   grep -F 'Imported legacy Lightest Lamps ownership data' "$evidence/upgrade.log" | tee "$evidence/imported.txt"
   test "$(wc -l < "$evidence/imported.txt")" -ge 2
   find "$harness/run/world" -name 'light_sources.dat' -type f | tee "$evidence/new-files.txt"
@@ -82,4 +77,14 @@ else
   run_fixture restart
   grep -F 'WORLD_MIGRATION_DONE: stage=restart dry=true wet=true retained=true nether=true power=true' "$evidence/restart.log"
   ! grep -F 'Imported legacy Lightest Lamps ownership data' "$evidence/restart.log"
+  # Migration restart evidence remains observable even if processing parity fails.
+  for mode in seed upgrade; do
+    grep -F 'CENTRIFUGE_TIMING:' "$evidence/$mode.log" | tee "$evidence/$mode-timing.txt"
+    grep -F 'CENTRIFUGE_ACTIVE_CYCLE: uninterrupted=true' "$evidence/$mode.log"
+  done
+  for mode in seed upgrade; do
+    grep -o 'CENTRIFUGE_PARITY: active_ticks=[0-9]* energy=[0-9]* fuel=[0-9]* damage=[0-9]*' "$evidence/$mode.log" | sort -u > "$evidence/$mode-centrifuge.txt"
+    test -s "$evidence/$mode-centrifuge.txt"
+  done
+  diff -u "$evidence/seed-centrifuge.txt" "$evidence/upgrade-centrifuge.txt"
 fi

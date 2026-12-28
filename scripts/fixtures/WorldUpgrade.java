@@ -28,7 +28,8 @@ public final class WorldUpgrade {
     private static final int[][] FORCED = {{520,520},{540,540},{560,560},{580,580}};
     private final String stage = System.getProperty("fixture.stage");
     private int tick, ready, started;
-    private boolean processed;
+    private boolean processed, timingAnomaly;
+    private int firstProgressTick=-1, previousProgress, activeTicks, stalledTicks;
 
     public WorldUpgrade() { NeoForge.EVENT_BUS.addListener(this::tick); }
     private static void require(boolean value,String msg) {
@@ -102,13 +103,40 @@ public final class WorldUpgrade {
         if (!stage.equals("restart") && elapsed>1 && !processed) {
             var processor=(GasCentrifugeBlockEntity)over.getBlockEntity(PROCESSOR);
             require(processor!=null,"Missing processing machine");
+            int progress=processor.furnaceData.get(2);
+            if (processor.getItem(2).isEmpty()) {
+                if (progress>previousProgress) {
+                    if (progress!=previousProgress+1) {
+                        timingAnomaly=true;
+                        System.out.println("CENTRIFUGE_TIMING_ANOMALY: skipped "+previousProgress+" -> "+progress);
+                    }
+                    if (firstProgressTick<0) firstProgressTick=elapsed;
+                    activeTicks++;
+                } else if (firstProgressTick>=0) {
+                    if (progress!=previousProgress) {
+                        timingAnomaly=true;
+                        System.out.println("CENTRIFUGE_TIMING_ANOMALY: regressed "+previousProgress+" -> "+progress);
+                    }
+                    stalledTicks++;
+                }
+                previousProgress=progress;
+            }
             if (!processor.getItem(2).isEmpty()) {
+                // Initial placement may precede the first block-entity tick.
+                // Count progress increments, then the actual completion tick.
+                activeTicks++;
+                System.out.println("CENTRIFUGE_TIMING: placement_to_output="+(elapsed-1)
+                        +" first_progress="+(firstProgressTick-1)+" active_ticks="+activeTicks
+                        +" stalled_ticks="+stalledTicks+" prior_progress="+previousProgress);
+                boolean uninterrupted=!timingAnomaly && firstProgressTick>=0 && previousProgress==39 && activeTicks==40
+                        && stalledTicks==0 && elapsed-firstProgressTick+1==activeTicks;
+                System.out.println("CENTRIFUGE_ACTIVE_CYCLE: uninterrupted="+uninterrupted);
                 require(processor.getItem(2).is(ModItems.NEON_DUST.get())&&processor.getItem(2).getCount()==1
                         &&processor.getItem(3).is(ModItems.ARGON_DUST.get())&&processor.getItem(3).getCount()==1
                         &&processor.getItem(4).is(ModItems.KRYPTON_PILE.get())&&processor.getItem(4).getCount()==1
                         &&processor.getItem(5).isEmpty(),"Unexpected actual recipe output");
                 require(processor.getItem(0).getDamageValue()==1 && processor.getItem(1).getCount()==1,"Filter/fuel usage differs");
-                System.out.println("CENTRIFUGE_PARITY: ticks="+(elapsed-1)+" energy="+processor.getEnergyStorage().getEnergyStored()
+                System.out.println("CENTRIFUGE_PARITY: active_ticks="+activeTicks+" energy="+processor.getEnergyStorage().getEnergyStored()
                         +" fuel="+processor.getItem(1).getCount()+" damage="+processor.getItem(0).getDamageValue());
                 processed=true;
                 over.removeBlock(PROCESSOR,false);
