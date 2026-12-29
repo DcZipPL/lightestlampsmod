@@ -1,0 +1,5 @@
+[
+  {"version":2},
+  {"recipe":{"registryName":"lightestlamp:extracted/neon_filter","ingredient":{"ingredient":{"id":"lightestlamp:neon_dust"},"type":"item_stack"},"ingredient_role":"OUTPUT"},"recipeType":"lightestlamp:glowstone_centrifuge","bookmarkType":"RECIPE"},
+  {"recipe":{"registryName":"lightestlamp:extracted/basic_filter","ingredient":{"ingredient":{"id":"lightestlamp:neon_dust"},"type":"item_stack"},"ingredient_role":"OUTPUT"},"recipeType":"lightestlamp:glowstone_centrifuge","bookmarkType":"RECIPE"}
+]

@@ -4,6 +4,8 @@ on:
     branches:
       - '26.1.2'
     paths:
+      - 'gradle.properties'
+      - 'build.gradle'
       - '.github/workflows/dedicated-jei-26.1.2.yml'
       - 'scripts/fixtures/DedicatedJeiProbe.java'
 permissions:
@@ -21,24 +23,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52306089310
-          artifact-ids: 18053284447
-          merge-multiple: true
-          path: ${{ runner.temp }}/dedicated-jei
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current actual candidate
+        run: bash ./gradlew --no-daemon build --console=plain
       - name: Prepare disposable loopback-only server and exact graphical client
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+          mkdir -p "$RUNNER_TEMP/dedicated-jei"
           cd "$RUNNER_TEMP/dedicated-jei"
           mkdir -p server evidence
-          mv lightestlamp-6.1.0-dev.jar lightest.jar
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.1.0.jar" lightest.jar
           sha256sum lightest.jar | tee evidence/candidate.sha256
-          echo '918db934bc32f99c594ee7e85104dbc2cdcbe2128df92b53c166a62d23e97860  lightest.jar' | sha256sum -c
           curl -fsSL --retry 3 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
           echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
           python3 - <<'PY'

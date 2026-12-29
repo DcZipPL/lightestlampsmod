@@ -65,7 +65,7 @@ if [ "$stage" = seed ]; then
   find "$harness/run/world" -name '*lightestlamp*' -type f | tee "$evidence/legacy-files.txt"
 else
   cp -a "$root/seed/run/world" "$harness/run/world"
-  cp build/libs/lightestlamp-6.1.0-dev.jar "$harness/run/mods/lightestlamp.jar"
+  cp build/libs/lightestlamp-6.1.0.jar "$harness/run/mods/lightestlamp.jar"
   sha256sum "$harness/run/mods/lightestlamp.jar" | tee "$evidence/candidate.sha256"
   run_fixture upgrade
   grep -F 'WORLD_MIGRATION_READY: stage=upgrade dry=true wet=true retained=true nether=true power=true' "$evidence/upgrade.log"

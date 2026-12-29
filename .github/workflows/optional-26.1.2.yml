@@ -4,6 +4,8 @@ on:
     branches:
       - '26.1.2'
     paths:
+      - 'gradle.properties'
+      - 'build.gradle'
       - '.github/workflows/optional-26.1.2.yml'
       - 'scripts/run-optional-smoke.sh'
       - 'scripts/fixtures/MekanismSmoke.java'
