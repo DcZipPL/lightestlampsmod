@@ -30,7 +30,7 @@ jobs:
       - name: Install virtual display utilities
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri libegl1 libegl-mesa0 libvulkan1 mesa-vulkan-drivers vulkan-tools
       - name: Set up the exact new-version profile
         shell: bash
         run: |
@@ -84,25 +84,25 @@ jobs:
           PY
           # Actual native vanilla 26.3 dedicated save; only allowCommands adjusted for disposable client.
           mkdir -p "fixture26/."
-          printf '%s' 'H4sIAAAAAAACA1WRwW7UMBCGf5Okm2SLelh4DQ5U4sARihCooEqtyglF03iWHdWxI9vskr5MJd6DGxKPtdhZQVVfPBqP/3++mRZoUZ5RpBYrLeu19N9NnLrAMYr9Fmq0D1mUTGFSqDfkde88Q+HIuP6WNVCivJKBcTjHDU627IM4220kROenIqUVsLovUL+nga+mMVerBseX7FPxG09WJ8dcttiSFWOoSNFBBvj4q0R7TiFeGJqypfr55/Rr3aIKI+3sEsXoQvqdjbDf73/nu0I1Suw3Oa7R6NSineVWg1juPa3ja5csds4bXaGYaDcDtFhcH4wT76WlMWxcTApHqVfhgHIgsQWefNAZqUb5OSGhfPnqxWn2OectmzlVzcoKS7EShYzcsVYKzRcKn5zWiaPAMi/g+h/n6l7hKRnjdm/dMOSZqBZNLrmg/jY0WLyzdGNYPx5Vg/pMwv+HAs9nQvKxk2H0CTKhx4BnnnVaiOWOf4wJ5pA9iZ40d55vyJDt82b+Ah0PnmEcAgAA' | base64 -d > "fixture26/level.dat""
+          printf '%s' 'H4sIAAAAAAACA1WRwW7UMBCGf5Okm2SLelh4DQ5U4sARihCooEqtyglF03iWHdWxI9vskr5MJd6DGxKPtdhZQVVfPBqP/3++mRZoUZ5RpBYrLeu19N9NnLrAMYr9Fmq0D1mUTGFSqDfkde88Q+HIuP6WNVCivJKBcTjHDU627IM4220kROenIqUVsLovUL+nga+mMVerBseX7FPxG09WJ8dcttiSFWOoSNFBBvj4q0R7TiFeGJqypfr55/Rr3aIKI+3sEsXoQvqdjbDf73/nu0I1Suw3Oa7R6NSineVWg1juPa3ja5csds4bXaGYaDcDtFhcH4wT76WlMWxcTApHqVfhgHIgsQWefNAZqUb5OSGhfPnqxWn2OectmzlVzcoKS7EShYzcsVYKzRcKn5zWiaPAMi/g+h/n6l7hKRnjdm/dMOSZqBZNLrmg/jY0WLyzdGNYPx5Vg/pMwv+HAs9nQvKxk2H0CTKhx4BnnnVaiOWOf4wJ5pA9iZ40d55vyJDt82b+Ah0PnmEcAgAA' | base64 -d > "fixture26/level.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkYGbgdgHSYalFxZn5eQwMwvMZAGAuClQeAAAA' | base64 -d > "fixture26/data/minecraft/custom_boss_events.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkYGbgdgHSYalFxZn5eQwMwvMZAGAuClQeAAAA' | base64 -d > "fixture26/data/minecraft/custom_boss_events.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/4VVy3LUMBCUazmFojgASSC8AgkHquADOPMBnLiqZq1ZW6weRpJ3CSf+hF+l5XVi2ZsqTrv2SDM9Pd3jEyFOxANFiSpxabXjOtAmfYkd7Z3ck1MctGtkCoR/sarEs+nQ2vh6K1XwXQ68nAKBVV+zkorXfSO123hRiVdF9tbvEaTUSssxUsM5watFeQ5yqBDl3octDpwv8VnvYjrAOp1iySXJvzrj1ZD2zRTpDN0gq/U7toxTdct1TnwxHdHWstKUWAYeigD51bLlIXvU3g3No5OabuYYYheYlNzhRaxWZWuWfknU1ulG4oVFoBFCnFfi9XRm40Ojd5wpUvIAekH9hoyRiiyom7cY2SlZe2sxOrlhVmsaWiwQNMavycjoexzhHcAsaGJzg3kvaVqJj0V9HViOTUIauo+SwpDwABct/anEWXEhMP/mCfL1FHKU+gBALZOBIgI3jNlTAr84+K6gzq/vp34lPi2HHKXj1GLYnQ8JyRVvqDcJvwgD3bdKPJlnvkfHxjeSFJ5vGV0oLV9rguYNhojIowLErsOLp8eCXecUV+V7rhMlD8Bj2wy+e7fNsrk+7ioa5i47suNQYzhgE92o2dkssVsJRP7Zs6tZGnZNaqFmsRKf/8dWjcGmgwIPdOHe8+kSqR3lnPtsYQ5AejmvfrCJ9UpvdD1MMkIQqHxxP0oIfhsztlkZTGTvcq93qnm/2CEjkEGlxSYprHRb4YDI96nr09xKCGT+5ZpyI8WOGRfAqG9wcFKJx0WY9KCHo63UteSSt3mAH+btRpcx13VvezOwAs3rpk2Z30q8KDBpqxMW6PCUN0RVKhzeRx70fNjN4+j6OMhiGGDG9bZIRzvKfodiQLnbYeAoLmbmutuaC3PNR9I7nW9DIuQa2HzW/hbSxLbPG8WHfPHsiBpKwZvMzEVJpFPeyqQxINiBFehYzbdd3jZ3IigMOC7SW+ueHks0acvz9TdTxN235QjqnoJil7MW2t7DnuGYSRwqJt0F/wOm1oajrMnJNcy0HcvNT3L+vMLJFEyUwKtjKzP52VYV3PLwK77L38dpiSd/xT/FQYWCrgcAAA==' | base64 -d > "fixture26/data/minecraft/game_rules.dat""
+          printf '%s' 'H4sIAAAAAAAA/4VVy3LUMBCUazmFojgASSC8AgkHquADOPMBnLiqZq1ZW6weRpJ3CSf+hF+l5XVi2ZsqTrv2SDM9Pd3jEyFOxANFiSpxabXjOtAmfYkd7Z3ck1MctGtkCoR/sarEs+nQ2vh6K1XwXQ68nAKBVV+zkorXfSO123hRiVdF9tbvEaTUSssxUsM5watFeQ5yqBDl3octDpwv8VnvYjrAOp1iySXJvzrj1ZD2zRTpDN0gq/U7toxTdct1TnwxHdHWstKUWAYeigD51bLlIXvU3g3No5OabuYYYheYlNzhRaxWZWuWfknU1ulG4oVFoBFCnFfi9XRm40Ojd5wpUvIAekH9hoyRiiyom7cY2SlZe2sxOrlhVmsaWiwQNMavycjoexzhHcAsaGJzg3kvaVqJj0V9HViOTUIauo+SwpDwABct/anEWXEhMP/mCfL1FHKU+gBALZOBIgI3jNlTAr84+K6gzq/vp34lPi2HHKXj1GLYnQ8JyRVvqDcJvwgD3bdKPJlnvkfHxjeSFJ5vGV0oLV9rguYNhojIowLErsOLp8eCXecUV+V7rhMlD8Bj2wy+e7fNsrk+7ioa5i47suNQYzhgE92o2dkssVsJRP7Zs6tZGnZNaqFmsRKf/8dWjcGmgwIPdOHe8+kSqR3lnPtsYQ5AejmvfrCJ9UpvdD1MMkIQqHxxP0oIfhsztlkZTGTvcq93qnm/2CEjkEGlxSYprHRb4YDI96nr09xKCGT+5ZpyI8WOGRfAqG9wcFKJx0WY9KCHo63UteSSt3mAH+btRpcx13VvezOwAs3rpk2Z30q8KDBpqxMW6PCUN0RVKhzeRx70fNjN4+j6OMhiGGDG9bZIRzvKfodiQLnbYeAoLmbmutuaC3PNR9I7nW9DIuQa2HzW/hbSxLbPG8WHfPHsiBpKwZvMzEVJpFPeyqQxINiBFehYzbdd3jZ3IigMOC7SW+ueHks0acvz9TdTxN235QjqnoJil7MW2t7DnuGYSRwqJt0F/wOm1oajrMnJNcy0HcvNT3L+vMLJFEyUwKtjKzP52VYV3PLwK77L38dpiSd/xT/FQYWCrgcAAA==' | base64 -d > "fixture26/data/minecraft/game_rules.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkZmApTswpYWAAiXAWpxaWpuYlpxYzMDAzcLsA5cNSi4oz8/MYGITnMwAAL+GgpDYAAAA=' | base64 -d > "fixture26/data/minecraft/random_sequences.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkZmApTswpYWAAiXAWpxaWpuYlpxYzMDAzcLsA5cNSi4oz8/MYGITnMwAAL+GgpDYAAAA=' | base64 -d > "fixture26/data/minecraft/random_sequences.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkZGBLLUvNKylmAANmBm4XoGhYalFxZn4eA4PwfAYA7ajlViwAAAA=' | base64 -d > "fixture26/data/minecraft/scheduled_events.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkZGBLLUvNKylmAANmBm4XoGhYalFxZn4eA4PwfAYA7ajlViwAAAA=' | base64 -d > "fixture26/data/minecraft/scheduled_events.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkYGbgdgHSYalFxZn5eQwMwvMZAGAuClQeAAAA' | base64 -d > "fixture26/data/minecraft/scoreboard.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkYGbgdgHSYalFxZn5eQwMwvMZAGAuClQeAAAA' | base64 -d > "fixture26/data/minecraft/scoreboard.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkYuAuLskvKE8sSc5ILWZgYGbgdgEKh6UWFWfm5zEwCM9nAACsZahSLQAAAA==' | base64 -d > "fixture26/data/minecraft/stopwatches.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkYuAuLskvKE8sSc5ILWZgYGbgdgEKh6UWFWfm5zEwCM9nAACsZahSLQAAAA==' | base64 -d > "fixture26/data/minecraft/stopwatches.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkZuAsSszMiy/JzE1lYLzxhZGBHcTPzEtnYGTgKskozUtJLQLxmBl4oDyIWgYjC2YGoeSc1MSi+PLUxJIMuAQQMDNwuwAND0stKs7Mz2NgEJ7PAAC11f7rcwAAAA==' | base64 -d > "fixture26/data/minecraft/weather.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkZuAsSszMiy/JzE1lYLzxhZGBHcTPzEtnYGTgKskozUtJLQLxmBl4oDyIWgYjC2YGoeSc1MSi+PLUxJIMuAQQMDNwuwAND0stKs7Mz2NgEJ7PAAC11f7rcwAAAA==' | base64 -d > "fixture26/data/minecraft/weather.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkYhDOzcxLTS5KTCuxyi9LLSrPL8pJYWHgLskvScyJL8lMzi5mgAAeoB5BhOKSjNT41DxcShmYGbhdgOaHpRYVZ+bnMTAIz2cAAHQ5sd12AAAA' | base64 -d > "fixture26/data/minecraft/world_clocks.dat""
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkYhDOzcxLTS5KTCuxyi9LLSrPL8pJYWHgLskvScyJL8lMzi5mgAAeoB5BhOKSjNT41DxcShmYGbhdgOaHpRYVZ+bnMTAIz2cAAHQ5sd12AAAA' | base64 -d > "fixture26/data/minecraft/world_clocks.dat"
           mkdir -p "fixture26/data/minecraft"
-          printf '%s' 'H4sIAAAAAAAA/4WT3XKCMBCFl4oOYv8s7cv0us/QWyaSBTKGxMkudnyavk2fqytWg9VOueDi8J3N2TMhB8gh1YpVAouVdz2VVYvEkEJKiBr2z039lUDRoMOgGEvi0FfcByTx5tp06Mh4RzkUnXFYBVXzq99i+PDB6hzmP04fcsgImY1rKIGsRnWYksF0ZXyH8Bj9G6uMoznMrNphkNkAkz1nfbWGZeRWqINIE5i1aJqWhUvgBN5HUJvAY+omUi+RaoIiKgf5fOQcitPe5X65YDRSNgwa+YXxrmm91QRPUd4aa1WDsvXUqrWsLIenvNvgOGFtFZ/0a1VK3c9R5hZLh/IO44qzWPG4ziN4OxRdku9DhRnMNtI/8iV5jDFarestm9J5Q3hK+TDynX24mlPyL891dPqv8HeRHKhfyQ/HXI77P9oVj9wtWLzJT/AuV02uMkDxCd8OsvaHGwMAAA==' | base64 -d > "fixture26/data/minecraft/world_gen_settings.dat""
+          printf '%s' 'H4sIAAAAAAAA/4WT3XKCMBCFl4oOYv8s7cv0us/QWyaSBTKGxMkudnyavk2fqytWg9VOueDi8J3N2TMhB8gh1YpVAouVdz2VVYvEkEJKiBr2z039lUDRoMOgGEvi0FfcByTx5tp06Mh4RzkUnXFYBVXzq99i+PDB6hzmP04fcsgImY1rKIGsRnWYksF0ZXyH8Bj9G6uMoznMrNphkNkAkz1nfbWGZeRWqINIE5i1aJqWhUvgBN5HUJvAY+omUi+RaoIiKgf5fOQcitPe5X65YDRSNgwa+YXxrmm91QRPUd4aa1WDsvXUqrWsLIenvNvgOGFtFZ/0a1VK3c9R5hZLh/IO44qzWPG4ziN4OxRdku9DhRnMNtI/8iV5jDFarestm9J5Q3hK+TDynX24mlPyL891dPqv8HeRHKhfyQ/HXI77P9oVj9wtWLzJT/AuV02uMkDxCd8OsvaHGwMAAA==' | base64 -d > "fixture26/data/minecraft/world_gen_settings.dat"
           cat > fixture.json <<'JSON'
           {
             "name":"lightest-jei",
@@ -209,7 +209,7 @@ jobs:
           set -euo pipefail
           cd "${RUNNER_TEMP}/lightest-client"
           bookmarks=config/jei/world/local/jei-fixture/bookmarks.json
-          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port 6.2.0-dev
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port 6.2.0-dev
           instance=test-home/instances/lightest-jei/26.3-neoforge-26.3.0.119/game
           find "$instance/config/jei" -name bookmarks.json -type f -print | tee evidence/new-bookmark-paths.txt
           cp "$instance/$bookmarks" evidence/bookmarks-port.json
@@ -224,7 +224,7 @@ jobs:
           PY
           jq 'del(.files)' fixture.json > relaunch.json
           mv relaunch.json fixture.json
-          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port-restart 6.2.0-dev
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port-restart 6.2.0-dev
           cmp evidence/bookmarks-port.json "$instance/$bookmarks"
           failures=0
           for phase in port port-restart; do

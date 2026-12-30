@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri libegl1 libegl-mesa0 libvulkan1 mesa-vulkan-drivers vulkan-tools
           mkdir -p "$RUNNER_TEMP/dedicated-jei"
           cd "$RUNNER_TEMP/dedicated-jei"
           mkdir -p server evidence
@@ -200,7 +200,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/dedicated-jei"
-          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
       - name: Upload diagnostics for manual visual verification
         if: always()
         uses: actions/upload-artifact@v7
