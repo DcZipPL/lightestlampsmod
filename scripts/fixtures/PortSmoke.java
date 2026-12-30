@@ -19,6 +19,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import java.util.Set;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Mod("lightestlamp_smoke")
@@ -74,6 +75,10 @@ public final class PortSmoke {
             require(recipes.equals(Set.of("extracted/basic_filter","extracted/neon_filter","extracted/argon_filter",
                     "extracted/krypton_filter","extracted/xenon_filter","extracted/radon_filter")), "Missing/invalid centrifuge recipes: "+recipes);
             var allRecipes = event.getServer().getRecipeManager().getRecipes();
+            for (String id : List.of("lightestlamp:lanthanum_ingot_ore", "lightestlamp:lanthanum_ingot_z")) {
+                var smelting=allRecipes.stream().filter(h -> h.id().identifier().toString().equals(id)).findFirst().orElseThrow().value();
+                require(smelting instanceof net.minecraft.world.item.crafting.AbstractCookingRecipe cooking && cooking.cookingTime()==200 && cooking.experience()==0,"Smelting defaults changed: "+id);
+            }
             require(allRecipes.stream().anyMatch(h -> h.id().identifier().toString().equals("minecraft:lanthanum_ingot_from_blasting_raw_lanthanum")),
                     "Missing lanthanum blasting recipe");
             var basic = allRecipes.stream().filter(h -> h.id().identifier().toString().equals("lightestlamp:extracted/basic_filter"))
