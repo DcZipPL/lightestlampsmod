@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "T": "lightestlamp:argon_tube"
   },
@@ -9,7 +8,6 @@
     "TT"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:argon_tube_block"
   }
 }

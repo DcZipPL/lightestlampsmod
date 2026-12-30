@@ -3,7 +3,6 @@
   "addition": "minecraft:netherite_ingot",
   "base": "lightestlamp:lanthanum_mesh",
   "result": {
-    "count": 1,
     "id": "lightestlamp:netherite_mesh"
   },
   "template": "minecraft:netherite_upgrade_smithing_template"

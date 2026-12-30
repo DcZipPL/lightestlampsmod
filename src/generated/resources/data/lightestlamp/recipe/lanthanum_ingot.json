@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "ingredients": [
     "lightestlamp:lanthanum_nugget",
     "lightestlamp:lanthanum_nugget",
@@ -13,7 +12,6 @@
     "lightestlamp:lanthanum_nugget"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:lanthanum_ingot"
   }
 }

@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "D": "lightestlamp:alchemical_dust",
     "L": "lightestlamp:clear_lamp"
@@ -11,7 +10,6 @@
     "DDD"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:alchemical_lamp"
   }
 }

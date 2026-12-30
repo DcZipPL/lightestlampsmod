@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "B": "lightestlamp:argon_tube_block",
     "L": "lightestlamp:luminant_gamma_lamp",
@@ -12,7 +11,6 @@
     "TBT"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:luminant_delta_lamp"
   }
 }

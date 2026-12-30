@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:zeta_lamp"
+        "recipes": "lightestlamp:zeta_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

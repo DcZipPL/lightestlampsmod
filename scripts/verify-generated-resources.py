@@ -25,4 +25,9 @@ for folder in ("data/lightestlamp/recipe", "data/lightestlamp/advancement", "dat
         raise SystemExit(f"{folder}: missing {old - new}")
     if folder in ("data/minecraft/recipe", "data/minecraft/advancement") and new - old:
         raise SystemExit(f"{folder}: unexpected vanilla-namespace entries {new - old}")
-    print(f"{folder}: {len(old)} expected paths retained")
+    if old != new:
+        raise SystemExit(f"{folder}: missing={old-new}, extra={new-old}")
+    for path in old:
+        if json.loads((reference / folder / path).read_text()) != json.loads((generated / folder / path).read_text()):
+            raise SystemExit(f"Generated data changed: {folder}/{path}")
+    print(f"{folder}: {len(old)} definitions match")

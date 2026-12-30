@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:radon_pile"
+        "recipes": "lightestlamp:radon_pile"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

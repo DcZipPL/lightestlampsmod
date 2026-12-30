@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "L": "lightestlamp:zeta_lamp",
     "T": "lightestlamp:radon_tube"
@@ -11,7 +10,6 @@
     " T "
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:eta_lamp"
   }
 }

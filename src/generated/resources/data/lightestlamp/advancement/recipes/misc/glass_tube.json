@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:glass_tube"
+        "recipes": "lightestlamp:glass_tube"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

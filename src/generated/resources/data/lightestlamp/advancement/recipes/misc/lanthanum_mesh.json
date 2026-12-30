@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:lanthanum_mesh"
+        "recipes": "lightestlamp:lanthanum_mesh"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

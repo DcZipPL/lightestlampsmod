@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:luminant_eta_lamp"
+        "recipes": "lightestlamp:luminant_eta_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

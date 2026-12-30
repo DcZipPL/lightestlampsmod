@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:curtain_block"
+        "recipes": "lightestlamp:curtain_block"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

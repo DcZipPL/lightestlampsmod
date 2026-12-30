@@ -16,7 +16,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-// Same fixture compiled against the actual 6.0.4 jar and the new port.
+// Same fixture compiled against the actual 6.1.0 jar and the new port.
 // The only world modified is the disposable CI save.
 @Mod("lightestlamp_smoke")
 public final class WorldUpgrade {
@@ -73,6 +73,11 @@ public final class WorldUpgrade {
                 return;
             }
             started=tick;
+            int traversal=dev.prefex.lightestlamp.Config.LIGHT_TRAVERSAL_BUDGET.get();
+            int mutation=dev.prefex.lightestlamp.Config.LIGHT_MUTATION_BUDGET.get();
+            int debounce=dev.prefex.lightestlamp.Config.LIGHT_TOPOLOGY_DEBOUNCE.get();
+            require(traversal==8192 && mutation==256 && debounce==7,"Legacy world config not restored");
+            System.out.println("WORLD_MIGRATION_CONFIG: stage="+stage+" traversal="+traversal+" mutation="+mutation+" debounce="+debounce);
             if (stage.equals("seed")) {
                 placeDry(over,DRY);
                 placeDry(over,KEEP);

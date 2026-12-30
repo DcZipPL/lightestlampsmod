@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "D": "lightestlamp:argon_dust"
   },
@@ -9,7 +8,6 @@
     "DD"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:argon_block"
   }
 }

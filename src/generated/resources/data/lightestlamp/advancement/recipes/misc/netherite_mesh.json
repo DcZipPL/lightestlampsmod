@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:netherite_mesh"
+        "recipes": "lightestlamp:netherite_mesh"
       },
       "trigger": "minecraft:recipe_unlocked"
     },

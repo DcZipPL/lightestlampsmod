@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:lanthanum_dust"
+        "recipes": "lightestlamp:lanthanum_dust"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

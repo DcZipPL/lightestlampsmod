@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "I": "#c:ingots/lanthanum",
     "N": "#c:nuggets/lanthanum"
@@ -11,7 +10,6 @@
     "N N"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:lanthanum_mesh"
   }
 }

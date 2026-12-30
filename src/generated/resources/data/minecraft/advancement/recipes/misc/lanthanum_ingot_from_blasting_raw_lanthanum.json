@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "minecraft:lanthanum_ingot_from_blasting_raw_lanthanum"
+        "recipes": "minecraft:lanthanum_ingot_from_blasting_raw_lanthanum"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

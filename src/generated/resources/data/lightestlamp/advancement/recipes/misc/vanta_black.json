@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:vanta_black"
+        "recipes": "lightestlamp:vanta_black"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

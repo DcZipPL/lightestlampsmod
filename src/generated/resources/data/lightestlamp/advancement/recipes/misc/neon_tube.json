@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:neon_tube"
+        "recipes": "lightestlamp:neon_tube"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:krypton_dust"
+        "recipes": "lightestlamp:krypton_dust"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

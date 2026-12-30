@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "L": "lightestlamp:clear_lamp",
     "T": "lightestlamp:neon_tube"
@@ -11,7 +10,6 @@
     " T "
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:alpha_lamp"
   }
 }

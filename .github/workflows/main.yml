@@ -1,11 +1,11 @@
-name: 26.3 initial port compile
+name: 26.3 core port checks
 on: [pull_request, push]
 permissions:
   contents: read
 jobs:
   compile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -17,12 +17,34 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v5
       - name: Compile against NeoForge 26.3.0.119
         run: bash ./gradlew --no-daemon compileJava --console=plain
-      - name: Compile and run existing unit tests
-        run: bash ./gradlew --no-daemon test --console=plain
+      - name: Run unit tests and package
+        run: bash ./gradlew --no-daemon test build --console=plain
       - name: Check generated resources against the port baseline
         run: |
           bash ./gradlew --no-daemon runData -PdataOutput="$RUNNER_TEMP/lightestlamp-datagen" --console=plain
           python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
+      - name: Run packaged standalone server and restart
+        run: bash scripts/run-port-smoke.sh
+      - name: Seed actual 6.1.0 saved world
+        run: bash scripts/run-world-upgrade.sh seed
+      - name: Upgrade saved world and legacy server config, restart
+        run: bash scripts/run-world-upgrade.sh upgrade
+      - name: Archive server fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightestlamp-26.3-core-evidence
+          path: |
+            port-smoke-evidence/
+            world-upgrade-evidence/
+          if-no-files-found: ignore
+      - name: Archive development package
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightestlamp-26.3-development
+          path: build/libs/*.jar
+          if-no-files-found: ignore
       - name: Archive generated resources for format review
         if: always()
         uses: actions/upload-artifact@v7

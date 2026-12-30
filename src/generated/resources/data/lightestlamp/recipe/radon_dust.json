@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "ingredients": [
     "lightestlamp:radon_pile",
     "lightestlamp:radon_pile",
@@ -8,7 +7,6 @@
     "lightestlamp:radon_pile"
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:radon_dust"
   }
 }

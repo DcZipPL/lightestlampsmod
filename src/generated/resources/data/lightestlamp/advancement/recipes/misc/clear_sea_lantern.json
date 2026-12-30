@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:clear_sea_lantern"
+        "recipes": "lightestlamp:clear_sea_lantern"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

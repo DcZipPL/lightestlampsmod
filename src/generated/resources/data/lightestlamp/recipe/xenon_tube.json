@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "R": "lightestlamp:glass_tube",
     "T": "lightestlamp:xenon_dust"
@@ -11,7 +10,6 @@
     " T "
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:xenon_tube"
   }
 }

@@ -5,8 +5,8 @@ root="${RUNNER_TEMP:?}/lightestlamp-world-upgrade"
 evidence="$PWD/world-upgrade-evidence"
 mkdir -p "$evidence"
 case "$stage" in
-  seed) java_version=21; nf=21.1.268; mdg=2.0.143 ;;
-  upgrade) java_version=25; nf=26.1.2.130; mdg=2.0.151 ;;
+  seed) java_version=25; nf=26.1.2.130; mdg=2.0.151 ;;
+  upgrade) java_version=25; nf=26.3.0.119; mdg=2.0.152 ;;
   *) exit 2 ;;
 esac
 harness="$root/$stage"
@@ -56,27 +56,53 @@ run_fixture() {
   timeout 480 bash ./gradlew --no-daemon -p "$harness" -PfixtureStage="$mode" runServer |& tee "$evidence/$mode.log"
 }
 if [ "$stage" = seed ]; then
-  curl -fsSL --retry 2 'https://github.com/DcZipPL/lightestlampsmod/releases/download/v6.0.4/lightestlamp-6.0.4.jar' -o "$harness/run/mods/lightestlamp.jar"
-  echo "114e06185648af473cd7c9ccbdbda300f5bc260062ff0d7c7d63e74c22bec8a9  $harness/run/mods/lightestlamp.jar" | sha256sum -c
+  curl -fsSL --retry 2 'https://github.com/DcZipPL/lightestlampsmod/releases/download/v6.1.0/lightestlamp-6.1.0.jar' -o "$harness/run/mods/lightestlamp.jar"
+  echo "cb396fcfe60333422a3bfac2e37d316fbfdc004c0bc296930d71e3f3d19cd5d2  $harness/run/mods/lightestlamp.jar" | sha256sum -c
+  mkdir -p "$harness/run/world/serverconfig"
+  cat > "$harness/run/world/serverconfig/lightestlamp-server.toml" <<'CONFIG'
+[resources]
+glowstone_multiplier = 4
+[tweaks]
+energy_mode = "both"
+[lighting]
+max_traversed_positions_per_tick = 8192
+max_source_updates_per_tick = 256
+topology_debounce_ticks = 7
+CONFIG
   run_fixture seed
+  grep -F 'WORLD_MIGRATION_CONFIG: stage=seed traversal=8192 mutation=256 debounce=7' "$evidence/seed.log"
   grep -F 'WORLD_MIGRATION_READY: stage=seed dry=true wet=true retained=true nether=true power=true' "$evidence/seed.log"
-  test -s "$harness/run/world/data/lightestlamp_light_sources.dat"
-  test -s "$harness/run/world/DIM-1/data/lightestlamp_light_sources.dat"
+  find "$harness/run/world" -name 'light_sources.dat' -type f | tee "$evidence/seed-files.txt"
+  test "$(wc -l < "$evidence/seed-files.txt")" -ge 2
+  test -s "$harness/run/world/serverconfig/lightestlamp-server.toml"
   find "$harness/run/world" -name '*lightestlamp*' -type f | tee "$evidence/legacy-files.txt"
 else
   cp -a "$root/seed/run/world" "$harness/run/world"
-  cp build/libs/lightestlamp-6.1.0.jar "$harness/run/mods/lightestlamp.jar"
+  cp build/libs/lightestlamp-6.2.0-dev.jar "$harness/run/mods/lightestlamp.jar"
   sha256sum "$harness/run/mods/lightestlamp.jar" | tee "$evidence/candidate.sha256"
   run_fixture upgrade
   grep -F 'WORLD_MIGRATION_READY: stage=upgrade dry=true wet=true retained=true nether=true power=true' "$evidence/upgrade.log"
   grep -F 'WORLD_MIGRATION_DONE: stage=upgrade dry=true wet=true retained=true nether=true power=true' "$evidence/upgrade.log"
-  grep -F 'Imported legacy Lightest Lamps ownership data' "$evidence/upgrade.log" | tee "$evidence/imported.txt"
-  test "$(wc -l < "$evidence/imported.txt")" -ge 2
+  grep -F 'WORLD_MIGRATION_CONFIG: stage=upgrade traversal=8192 mutation=256 debounce=7' "$evidence/upgrade.log"
+  python3 - "$harness/run/world" <<'PYCONFIG'
+import sys, pathlib, tomllib
+world=pathlib.Path(sys.argv[1])
+old=tomllib.loads((world/"serverconfig/lightestlamp-server.toml").read_text())
+new=tomllib.loads((world/"syncedconfig/lightestlamp-server.toml").read_text())
+assert old==new
+PYCONFIG
   find "$harness/run/world" -name 'light_sources.dat' -type f | tee "$evidence/new-files.txt"
   test "$(wc -l < "$evidence/new-files.txt")" -ge 2
   run_fixture restart
   grep -F 'WORLD_MIGRATION_DONE: stage=restart dry=true wet=true retained=true nether=true power=true' "$evidence/restart.log"
-  ! grep -F 'Imported legacy Lightest Lamps ownership data' "$evidence/restart.log"
+  grep -F 'WORLD_MIGRATION_CONFIG: stage=restart traversal=8192 mutation=256 debounce=7' "$evidence/restart.log"
+  python3 - "$harness/run/world" <<'PYCONFIG'
+import sys, pathlib, tomllib
+world=pathlib.Path(sys.argv[1])
+old=tomllib.loads((world/"serverconfig/lightestlamp-server.toml").read_text())
+new=tomllib.loads((world/"syncedconfig/lightestlamp-server.toml").read_text())
+assert old==new
+PYCONFIG
   # Migration restart evidence remains observable even if processing parity fails.
   for mode in seed upgrade; do
     grep -F 'CENTRIFUGE_TIMING:' "$evidence/$mode.log" | tee "$evidence/$mode-timing.txt"

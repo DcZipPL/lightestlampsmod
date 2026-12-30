@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:luminant_zeta_lamp_conversion"
+        "recipes": "lightestlamp:luminant_zeta_lamp_conversion"
       },
       "trigger": "minecraft:recipe_unlocked"
     },

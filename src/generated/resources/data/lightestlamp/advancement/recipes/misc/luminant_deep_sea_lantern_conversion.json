@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:luminant_deep_sea_lantern_conversion"
+        "recipes": "lightestlamp:luminant_deep_sea_lantern_conversion"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

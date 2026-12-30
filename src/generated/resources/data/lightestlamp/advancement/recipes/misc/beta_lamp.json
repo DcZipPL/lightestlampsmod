@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:beta_lamp"
+        "recipes": "lightestlamp:beta_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

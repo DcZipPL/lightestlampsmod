@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
     "L": "lightestlamp:luminant_delta_lamp",
     "T": "lightestlamp:krypton_tube"
@@ -11,7 +10,6 @@
     " T "
   ],
   "result": {
-    "count": 1,
     "id": "lightestlamp:luminant_epsilon_lamp"
   }
 }

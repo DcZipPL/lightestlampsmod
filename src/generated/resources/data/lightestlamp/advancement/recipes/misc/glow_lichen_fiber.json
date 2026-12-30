@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:glow_lichen_fiber"
+        "recipes": "lightestlamp:glow_lichen_fiber"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

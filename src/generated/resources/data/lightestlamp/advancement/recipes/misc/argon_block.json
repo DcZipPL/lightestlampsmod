@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:argon_block"
+        "recipes": "lightestlamp:argon_block"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

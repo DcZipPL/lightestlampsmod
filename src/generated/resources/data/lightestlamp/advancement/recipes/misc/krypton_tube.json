@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:krypton_tube"
+        "recipes": "lightestlamp:krypton_tube"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

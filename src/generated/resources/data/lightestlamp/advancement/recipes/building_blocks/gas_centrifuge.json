@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:gas_centrifuge"
+        "recipes": "lightestlamp:gas_centrifuge"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:lanthanum_ingot"
+        "recipes": "lightestlamp:lanthanum_ingot"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

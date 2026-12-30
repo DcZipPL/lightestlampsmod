@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:alchemical_lamp"
+        "recipes": "lightestlamp:alchemical_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

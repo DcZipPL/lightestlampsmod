@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:glowing_glass_block"
+        "recipes": "lightestlamp:glowing_glass_block"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

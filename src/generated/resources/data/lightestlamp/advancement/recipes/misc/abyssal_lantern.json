@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:abyssal_lantern"
+        "recipes": "lightestlamp:abyssal_lantern"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

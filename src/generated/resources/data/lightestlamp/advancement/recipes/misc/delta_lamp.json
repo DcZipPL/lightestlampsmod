@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:delta_lamp"
+        "recipes": "lightestlamp:delta_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

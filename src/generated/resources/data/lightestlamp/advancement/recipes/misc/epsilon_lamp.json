@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "lightestlamp:epsilon_lamp"
+        "recipes": "lightestlamp:epsilon_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
