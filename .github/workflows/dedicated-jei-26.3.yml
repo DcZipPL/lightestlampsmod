@@ -1,0 +1,211 @@
+name: 26.3 dedicated client recipe sync
+on:
+  push:
+    branches:
+      - '26.3'
+    paths:
+      - 'gradle.properties'
+      - 'build.gradle'
+      - '.github/workflows/dedicated-jei-26.3.yml'
+      - 'scripts/fixtures/DedicatedJeiProbe.java'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current actual candidate
+        run: bash ./gradlew --no-daemon build --console=plain
+      - name: Prepare disposable loopback-only server and exact graphical client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri
+          mkdir -p "$RUNNER_TEMP/dedicated-jei"
+          cd "$RUNNER_TEMP/dedicated-jei"
+          mkdir -p server evidence
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.0-dev.jar" lightest.jar
+          sha256sum lightest.jar | tee evidence/candidate.sha256
+          curl -fsSL --retry 3 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
+          echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request, zipfile
+          for vid, ver, filename, pinned in [
+              ("Hod891eG","31.24.0.132","jei.jar","031f55212baffaec405781927436836a4eb35576adbabc972b5f3f586a3820ca20f07a1121ba22e64cd104401d18fca5a73e3dba1adcd80e10af9c00529f4a8e"),
+              ("3aAMrfKx","0.7.6","mezz.jar","afafecae67aa50d6cebdbe4c40928734365f327626f5bab8b41c79de257f3b83c0c589a50b44c10d6e8288a0fe452da8e2621fc9da08b951001d1060216d6fe6"),
+          ]:
+              with urllib.request.urlopen("https://api.modrinth.com/v2/version/"+vid,timeout=30) as f:
+                  version=json.load(f)
+              assert version["version_number"]==ver and "26.3" in version["game_versions"] and "neoforge" in version["loaders"]
+              file=next(x for x in version["files"] if x["primary"])
+              assert urllib.parse.urlparse(file["url"]).scheme=="https" and urllib.parse.urlparse(file["url"]).hostname=="cdn.modrinth.com"
+              with urllib.request.urlopen(file["url"],timeout=45) as f:
+                  data=f.read(12_000_001)
+              assert len(data)<=12_000_000 and hashlib.sha512(data).hexdigest()==pinned==file["hashes"]["sha512"]
+              pathlib.Path(filename).write_bytes(data)
+          p=pathlib.Path("server/world/datapacks/fixture-override")
+          recipe="data/lightestlamp/recipe/extracted/basic_filter.json"
+          (p/recipe).parent.mkdir(parents=True,exist_ok=True)
+          (p/"pack.mcmeta").write_text(json.dumps({"pack":{"description":"Disposable recipe sync fixture","min_format":[121,0],"max_format":121}}))
+          with zipfile.ZipFile("lightest.jar") as z:
+              r=json.loads(z.read(recipe))
+          r["first"]={"id":"minecraft:diamond","count":7}
+          (p/recipe).write_text(json.dumps(r))
+          pathlib.Path("evidence/override-first.json").write_text(json.dumps(r,indent=2))
+          PY
+          (
+            cd server
+            curl -fsSL --retry 3 'https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar' -o installer.jar
+            echo '59c2e0cc29382afba2935f8314e42d5f4ce8b22b361a7ed27a15cedcd21a7309  installer.jar' | sha256sum -c
+            java -jar installer.jar --installServer > ../evidence/install.log 2>&1
+            mkdir -p mods
+            cp ../lightest.jar mods/lightest.jar
+            printf 'eula=true\n' > eula.txt
+            printf 'server-ip=127.0.0.1\nserver-port=25579\nonline-mode=false\nlevel-name=world\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\ngamemode=creative\n' > server.properties
+          )
+          # Compile a test-only JEI observer against the exact product and JEI JARs.
+          mkdir -p probe/src/main/java/dev/prefex/lightestlamp/gametest probe/src/main/resources/META-INF
+          cp "$GITHUB_WORKSPACE/settings.gradle" probe/settings.gradle
+          cp "$GITHUB_WORKSPACE/scripts/fixtures/DedicatedJeiProbe.java" probe/src/main/java/dev/prefex/lightestlamp/gametest/
+          cat > probe/build.gradle <<'GRADLE'
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.152'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+          neoForge { version = '26.3.0.119' }
+          dependencies { compileOnly files('../lightest.jar','../jei.jar') }
+          GRADLE
+          cat > probe/src/main/resources/META-INF/neoforge.mods.toml <<'TOML'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+          clientSideOnly=true
+          [[mods]]
+          modId="lightestlamp_jei_probe"
+          version="1.0"
+          displayName="Lightest Lamps dedicated JEI probe"
+          displayTest="IGNORE_SERVER_VERSION"
+          [[dependencies.lightestlamp_jei_probe]]
+          modId="lightestlamp"
+          type="required"
+          versionRange="[6,)"
+          ordering="AFTER"
+          side="CLIENT"
+          [[dependencies.lightestlamp_jei_probe]]
+          modId="jei"
+          type="required"
+          versionRange="[31,)"
+          ordering="AFTER"
+          side="CLIENT"
+          TOML
+          bash "$GITHUB_WORKSPACE/gradlew" --no-daemon -p "$PWD/probe" jar --console=plain
+          cp probe/build/libs/*.jar probe.jar
+          printf 'guiScale:3\n' > fixture-options.txt
+          cat > fixture.json <<'JSON'
+          {
+            "name":"lightest-dedicated-jei",
+            "targets":[{"minecraft":"26.3","loader":"neoforge","loaderVersion":"26.3.0.119"}],
+            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"},{"path":"mezz.jar","match":"always"},{"path":"probe.jar","match":"always"}],
+            "files":[{"from":"fixture-options.txt","to":"options.txt"}],
+            "game":{"args":["--quickPlayMultiplayer","127.0.0.1:25579"]},
+            "jvm":{"memoryMb":2560},
+            "display":{"mode":"window","width":1200,"height":800,"softwareGl":"on","maxFps":30},
+            "account":{"type":"offline","username":"LightestTest"},
+            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":120},
+            "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
+          }
+          JSON
+          cat > observe.sh <<'SH'
+          set -euo pipefail
+          mkfifo console
+          exec 3<> console
+          (cd server; exec java -Xms512m -Xmx2200m @libraries/net/neoforged/neoforge/26.3.0.119/unix_args.txt nogui) <&3 3>&- > evidence/server.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            if kill -0 "$server_pid" 2>/dev/null; then printf 'stop\n' >&3; wait "$server_pid" || true; fi
+          }
+          trap cleanup EXIT
+          send() { printf '%s\n' "$1" >&3; }
+          timeout 160 bash -c 'until grep -Eq "Done \([0-9.]+s\)!" evidence/server.log; do kill -0 "$1" || exit 1; sleep 2; done' waiter "$server_pid"
+          send 'datapack list enabled'
+          sleep 2
+          grep -F 'file/fixture-override' evidence/server.log
+          send 'forceload add 0 0'
+          sleep 3
+          send 'fill -2 199 -2 2 199 5 minecraft:stone'
+          send 'setblock 0 201 0 lightestlamp:gas_centrifuge{OperatingMode:0}'
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data: 0' evidence/server.log
+          launch() {
+            local phase="$1" joins
+            joins="$(grep -c 'LightestTest joined the game' evidence/server.log || true)"
+            java -jar verity-cli.jar --home test-home run --display window --logs fixture.json 3>&- > "evidence/$phase-client.log" 2>&1 &
+            client_pid=$!
+            timeout 420 bash -c 'until [[ $(grep -c "LightestTest joined the game" evidence/server.log || true) -gt "$2" ]] && grep -Fq "Starting JEI took" "$3" && xdotool search --onlyvisible --name Minecraft > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' waiter "$client_pid" "$joins" "evidence/$phase-client.log"
+            sleep 3
+            xdotool windowfocus --sync "$(head -n1 evidence/windows.txt)"
+            send 'clear LightestTest'
+            send 'give LightestTest lightestlamp:basic_filter'
+            sleep 2
+          }
+          launch first
+          grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=minecraft:diamond count=7' evidence/first-client.log
+          jq '.first={"id":"minecraft:emerald","count":3}' server/world/datapacks/fixture-override/data/lightestlamp/recipe/extracted/basic_filter.json > evidence/override-second.json
+          cp evidence/override-second.json server/world/datapacks/fixture-override/data/lightestlamp/recipe/extracted/basic_filter.json
+          starts="$(grep -c 'Starting JEI took' evidence/first-client.log)"
+          send 'reload'
+          timeout 45 bash -c 'until [[ $(grep -c "Starting JEI took" evidence/first-client.log || true) -gt "$1" ]]; do kill -0 "$2" || exit 1; sleep 1; done' waiter "$starts" "$client_pid"
+          sleep 3
+          grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=minecraft:emerald count=3' evidence/first-client.log
+          wait "$client_pid"
+          send 'datapack disable "file/fixture-override"'
+          sleep 5
+          send 'datapack list enabled'
+          sleep 1
+          launch reconnect
+          grep -F 'DEDICATED_JEI_RUNTIME: recipes=6 basicOutput=lightestlamp:neon_dust count=1' evidence/reconnect-client.log
+          send 'tp LightestTest 0.5 200 3.5 180 0'
+          sleep 3
+          import -window root evidence/machine-aim.png
+          xdotool click 3
+          sleep 3
+          import -window root evidence/machine.png
+          xdotool mousemove 469 246
+          sleep 2
+          import -window root evidence/power-hover.png
+          xdotool click 1
+          sleep 2
+          import -window root evidence/power-click.png
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
+          grep -Eq 'has the following block data: 1$' <(tail -n1 evidence/modes.txt)
+          wait "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.3-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
