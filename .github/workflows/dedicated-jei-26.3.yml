@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick libgl1-mesa-dri libegl1 libegl-mesa0 libvulkan1 mesa-vulkan-drivers vulkan-tools
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool x11-utils imagemagick libgl1-mesa-dri libegl1 libegl-mesa0 libvulkan1 mesa-vulkan-drivers vulkan-tools
           mkdir -p "$RUNNER_TEMP/dedicated-jei"
           cd "$RUNNER_TEMP/dedicated-jei"
           mkdir -p server evidence
@@ -73,7 +73,7 @@ jobs:
             mkdir -p mods
             cp ../lightest.jar mods/lightest.jar
             printf 'eula=true\n' > eula.txt
-            printf 'server-ip=127.0.0.1\nserver-port=25579\nonline-mode=false\nlevel-name=world\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\ngamemode=creative\n' > server.properties
+            printf 'server-ip=127.0.0.1\nserver-port=25579\nonline-mode=false\nwhite-list=false\nenforce-whitelist=false\npause-when-empty-seconds=-1\nlevel-name=world\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\ngamemode=creative\n' > server.properties
           )
           # Compile a test-only JEI observer against the exact product and JEI JARs.
           mkdir -p probe/src/main/java/dev/prefex/lightestlamp/gametest probe/src/main/resources/META-INF
@@ -128,6 +128,28 @@ jobs:
             "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
           }
           JSON
+          cat > find-window.sh <<'FINDWINDOW'
+          # SDL3 may not expose a WM_NAME that xdotool's title search recognizes.
+          # The isolated X server contains only the fixture client. Choose the largest mapped child.
+          set -euo pipefail
+          root="$(xwininfo -root | awk '/Window id:/{print $4; exit}')"
+          best=0
+          id=""
+          while read -r candidate; do
+            [[ "$candidate" == "$root" ]] && continue
+            info="$(xwininfo -id "$candidate" 2>/dev/null || true)"
+            grep -q 'Map State: IsViewable' <<< "$info" || continue
+            width="$(awk '/Width:/{print $2; exit}' <<< "$info")"
+            height="$(awk '/Height:/{print $2; exit}' <<< "$info")"
+            [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ ]] || continue
+            if (( width >= 600 && height >= 400 && width*height > best )); then
+              best=$((width*height))
+              id="$candidate"
+            fi
+          done < <(xwininfo -root -tree | awk '$1 ~ /^0x[0-9a-f]+$/ {print $1}')
+          [[ -n "$id" ]] || exit 1
+          printf '%d\n' "$id"
+          FINDWINDOW
           cat > observe.sh <<'SH'
           set -euo pipefail
           mkfifo console
@@ -155,7 +177,7 @@ jobs:
             joins="$(grep -c 'LightestTest joined the game' evidence/server.log || true)"
             java -jar verity-cli.jar --home test-home run --display window --logs fixture.json 3>&- > "evidence/$phase-client.log" 2>&1 &
             client_pid=$!
-            timeout 420 bash -c 'until [[ $(grep -c "LightestTest joined the game" evidence/server.log || true) -gt "$2" ]] && grep -Fq "Starting JEI took" "$3" && xdotool search --onlyvisible --name Minecraft > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' waiter "$client_pid" "$joins" "evidence/$phase-client.log"
+            timeout 420 bash -c 'until [[ $(grep -c "LightestTest joined the game" evidence/server.log || true) -gt "$2" ]] && grep -Fq "Starting JEI took" "$3" && bash find-window.sh > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' waiter "$client_pid" "$joins" "evidence/$phase-client.log"
             sleep 3
             xdotool windowfocus --sync "$(head -n1 evidence/windows.txt)"
             send 'clear LightestTest'
