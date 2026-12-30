@@ -1,0 +1,40 @@
+name: 26.3 isolated community Mekanism check
+on:
+  push:
+    branches:
+      - '26.3'
+    paths:
+      - '.github/workflows/mekanism-26.3.yml'
+      - 'scripts/run-mekanism-26.3-smoke.sh'
+      - 'scripts/fixtures/MekanismSmoke.java'
+      - 'src/main/resources/data/lightestlamp/recipe/compat/mekanism/**'
+      - 'src/main/resources/data/lightestlamp/mekanism/chemical/**'
+      - 'src/main/java/dev/prefex/lightestlamp/compat/mekanism/**'
+      - 'gradle.properties'
+      - 'build.gradle'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current actual candidate
+        run: bash ./gradlew --no-daemon build --console=plain
+      - name: Isolated community Mekanism runtime
+        run: bash scripts/run-mekanism-26.3-smoke.sh
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mekanism-26.3-evidence
+          path: optional-smoke-evidence/
+          if-no-files-found: warn

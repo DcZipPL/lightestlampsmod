@@ -37,13 +37,6 @@ repositories {
             includeGroup 'com.github.rtyley'
         }
     }
-    // No official Mekanism 26.3 binary has been verified. Retain the previous
-    // 26.1.2 API as a compile-only migration fixture until a 26.3 API is verified.
-    maven {
-        name = 'CurseMaven'
-        url = 'https://cursemaven.com'
-        content { includeGroup 'curse.maven' }
-    }
 }
 
 neoForge {
@@ -104,7 +97,6 @@ dependencies {
     // Do not install either 26.1.2 integration fixture at runtime on 26.3.
     compileOnly "maven.modrinth:kubejs:${kubejs_version}"
 
-    compileOnly "curse.maven:mekanism-version-locked-1713956:${mekanism_port_file}"
 }
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
