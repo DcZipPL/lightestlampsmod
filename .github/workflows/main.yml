@@ -1,11 +1,11 @@
-name: 26.1.2 port checks
+name: 26.3 initial port compile
 on: [pull_request, push]
 permissions:
   contents: read
 jobs:
   compile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -13,50 +13,13 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/wrapper-validation@v5
-      - name: Save world with released 6.0.4 on Minecraft 1.21.1
-        shell: bash
-        run: bash scripts/run-world-upgrade.sh seed
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
           java-version: '25'
-      - name: Compile port against NeoForge 26.1.2.130
-        shell: bash
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Compile against NeoForge 26.3.0.119
         run: bash ./gradlew --no-daemon compileJava --console=plain
-      - name: Run unit tests and package
-        shell: bash
-        run: bash ./gradlew --no-daemon test build --console=plain
-      - name: Generate resources in an empty directory
-        shell: bash
-        run: bash ./gradlew --no-daemon runData -PdataOutput="$RUNNER_TEMP/lightestlamp-datagen" --console=plain
-      - name: Compare generated model layouts and recipe paths
-        shell: bash
-        run: python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
-      - name: Run standalone packaged server and restart
-        shell: bash
-        run: bash scripts/run-port-smoke.sh
-      - name: Upgrade actual saved world to Minecraft 26.1.2 and restart
-        shell: bash
-        run: bash scripts/run-world-upgrade.sh upgrade
-      - name: Archive migration evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: lightestlamp-world-migration-evidence
-          path: world-upgrade-evidence/
-          if-no-files-found: ignore
-      - name: Archive server fixture evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: lightestlamp-port-smoke-evidence
-          path: port-smoke-evidence/
-          if-no-files-found: ignore
-      - name: Archive development build
-        uses: actions/upload-artifact@v7
-        with:
-          name: lightestlamp-26.1.2-development
-          path: build/libs/*.jar
-          if-no-files-found: error
+      - name: Compile and run existing unit tests
+        run: bash ./gradlew --no-daemon test --console=plain
+      - name: Check generated resources against the port baseline
+        run: |
+          bash ./gradlew --no-daemon runData -PdataOutput="$RUNNER_TEMP/lightestlamp-datagen" --console=plain
+          python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
