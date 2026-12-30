@@ -23,4 +23,6 @@ for folder in ("data/lightestlamp/recipe", "data/lightestlamp/advancement", "dat
     new = {p.relative_to(generated / folder) for p in (generated / folder).rglob("*.json")}
     if old - new:
         raise SystemExit(f"{folder}: missing {old - new}")
+    if folder in ("data/minecraft/recipe", "data/minecraft/advancement") and new - old:
+        raise SystemExit(f"{folder}: unexpected vanilla-namespace entries {new - old}")
     print(f"{folder}: {len(old)} expected paths retained")

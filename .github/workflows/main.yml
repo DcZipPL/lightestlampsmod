@@ -23,3 +23,12 @@ jobs:
         run: |
           bash ./gradlew --no-daemon runData -PdataOutput="$RUNNER_TEMP/lightestlamp-datagen" --console=plain
           python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
+      - name: Archive generated resources for format review
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightestlamp-26.3-generated
+          path: |
+            ${{ runner.temp }}/lightestlamp-datagen/data
+            ${{ runner.temp }}/lightestlamp-datagen/assets/lightestlamp
+          if-no-files-found: ignore

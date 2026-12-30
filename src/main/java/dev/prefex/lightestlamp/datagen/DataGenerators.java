@@ -25,7 +25,8 @@ public class DataGenerators {
 
     @SubscribeEvent
     public static void gatherRegistries(GatherDataRegistryEntriesEvent event) {
-        event.recipe(ModRecipeProvider::new)
+        // Keep the historically published minecraft:lanthanum_ingot_from_blasting_raw_lanthanum ID.
+        event.gatherFor(Util.MOD_ID, "minecraft").recipe(ModRecipeProvider::new)
                 .lootTable(new LootTableProvider.SubProviderEntry(ModLootTables::new, LootContextParamSets.BLOCK));
     }
 
