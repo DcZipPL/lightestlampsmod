@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/lightest-client/evidence"
           cd "${RUNNER_TEMP}/lightest-client"
-          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.0-dev.jar" lightest.jar
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.0.jar" lightest.jar
           sha256sum lightest.jar | tee evidence/candidate.sha256
           # Assert the packaged models and original texture are in the same atlas.
           python3 - <<'PY'
@@ -232,7 +232,7 @@ jobs:
           set -euo pipefail
           cd "${RUNNER_TEMP}/lightest-client"
           bookmarks=config/jei/world/local/jei-fixture/bookmarks.json
-          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port 6.2.0-dev
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port 6.2.0
           instance=test-home/instances/lightest-jei/26.3-neoforge-26.3.0.119/game
           find "$instance/config/jei" -name bookmarks.json -type f -print | tee evidence/new-bookmark-paths.txt
           cp "$instance/$bookmarks" evidence/bookmarks-port.json
@@ -247,7 +247,7 @@ jobs:
           PY
           jq 'del(.files)' fixture.json > relaunch.json
           mv relaunch.json fixture.json
-          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port-restart 6.2.0-dev
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port-restart 6.2.0
           cmp evidence/bookmarks-port.json "$instance/$bookmarks"
           failures=0
           for phase in port port-restart; do

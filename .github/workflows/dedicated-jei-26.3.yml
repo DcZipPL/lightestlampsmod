@@ -8,6 +8,8 @@ on:
       - 'build.gradle'
       - '.github/workflows/dedicated-jei-26.3.yml'
       - 'scripts/fixtures/DedicatedJeiProbe.java'
+      - 'src/main/java/dev/prefex/lightestlamp/machine/gascentrifuge/**'
+      - 'src/main/java/dev/prefex/lightestlamp/util/network/**'
 permissions:
   contents: read
   actions: read
@@ -36,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dedicated-jei"
           cd "$RUNNER_TEMP/dedicated-jei"
           mkdir -p server evidence
-          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.0-dev.jar" lightest.jar
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.0.jar" lightest.jar
           sha256sum lightest.jar | tee evidence/candidate.sha256
           curl -fsSL --retry 3 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
           echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
@@ -209,6 +211,117 @@ jobs:
           xdotool mousemove 469 246
           sleep 2
           import -window root evidence/power-hover.png
+          # SDL left is 1, right is 3. Right-click must not switch modes.
+          xdotool click 3
+          sleep 2
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -Eq 'has the following block data: 0
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
+          grep -Eq 'has the following block data: 1 "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.3-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
+ <(grep -F 'has the following block data:' evidence/server.log | tail -n1)
+          xdotool click 1
+          sleep 2
+          import -window root evidence/power-click.png
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
+          grep -Eq 'has the following block data: 1$' <(tail -n1 evidence/modes.txt)
+          wait "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.3-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
+ <(tail -n1 evidence/modes.txt)
+          # Exercise the other control via the same real client.
+          xdotool mousemove 421 246
+          xdotool click 1
+          sleep 2
+          import -window root evidence/redstone-click.png
+          send 'data get block 0 201 0 RedstoneMode'
+          sleep 2
+          grep -F 'has the following block data:' evidence/server.log | tail -n1 | tee evidence/redstone-mode.txt
+          grep -Eq 'has the following block data: 1 "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.3-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
+ <(grep -F 'has the following block data:' evidence/server.log | tail -n1)
+          xdotool click 1
+          sleep 2
+          import -window root evidence/power-click.png
+          send 'data get block 0 201 0 OperatingMode'
+          sleep 2
+          grep -F 'has the following block data:' evidence/server.log | tail -n 2 | tee evidence/modes.txt
+          grep -Eq 'has the following block data: 1$' <(tail -n1 evidence/modes.txt)
+          wait "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.3-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
+ evidence/redstone-mode.txt
+          wait "$client_pid"
+          SH
+      - name: Join, reload server-only data, reconnect and inspect machine
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dedicated-jei"
+          LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh
+      - name: Upload diagnostics for manual visual verification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dedicated-jei-26.3-evidence
+          path: ${{ runner.temp }}/dedicated-jei/evidence/
+          retention-days: 7
+          if-no-files-found: warn
+ <(grep -F 'has the following block data:' evidence/server.log | tail -n1)
           xdotool click 1
           sleep 2
           import -window root evidence/power-click.png

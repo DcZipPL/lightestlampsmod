@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-candidate="$(realpath build/libs/lightestlamp-6.2.0-dev.jar)"
+candidate="$(realpath build/libs/lightestlamp-6.2.0.jar)"
 harness="$(mktemp -d)"
 cp settings.gradle "$harness/settings.gradle"
 cat >"$harness/build.gradle" <<'GRADLE'
