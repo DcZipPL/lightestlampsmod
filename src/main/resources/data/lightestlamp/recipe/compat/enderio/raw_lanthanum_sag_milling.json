@@ -1,8 +1,20 @@
 {
-  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "enderio" }],
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "enderio"
+    }
+  ],
   "type": "enderio:sag_milling",
   "bonus": "none",
   "energy": 2400,
-  "input": { "tag": "c:raw_materials/lanthanum" },
-  "outputs": [{ "item": { "count": 2, "id": "lightestlamp:lanthanum_dust" } }]
+  "input": "#c:raw_materials/lanthanum",
+  "outputs": [
+    {
+      "item": {
+        "count": 2,
+        "id": "lightestlamp:lanthanum_dust"
+      }
+    }
+  ]
 }

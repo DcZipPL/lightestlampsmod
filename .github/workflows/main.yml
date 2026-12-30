@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          cache: gradle
       - name: Compile port against NeoForge 26.1.2.130
         shell: bash
         run: bash ./gradlew --no-daemon compileJava --console=plain

@@ -1,4 +1,4 @@
-# Minecraft 26.1.2 migration — release candidate 6.1.0
+# Minecraft 26.1.2 migration — 6.1.x
 
 Base: released Lightest Lamps 6.0.4, commit c0bbb847e35e268f9ed21ca9de1f4e706fd179b2.
 Target: Minecraft 26.1.2, NeoForge 26.1.2.130 or newer compatible patch, Java 25. This targets the loader used by ATM11 1.0.0, not certification of the complete pack. The existing 1.21 branch remains for Minecraft 1.21.1.
@@ -15,3 +15,5 @@ Target: Minecraft 26.1.2, NeoForge 26.1.2.130 or newer compatible patch, Java 25
 The final versioned candidate must repeat these checks before any release, with matching JAR SHA-256 across the independently built test jobs. No automated publishing to CurseForge or Modrinth.
 
 References: https://github.com/NeoForgeMDKs/MDK-26.1.2-ModDevGradle and https://docs.neoforged.net/primer/docs/26.1/ .
+
+6.1.1 corrects the optional Ender IO 9.0.8-alpha and Oritech 2.0.0-exp17 recipe codecs discovered in the real ATM11 1.0.0 server bundle. Preserve existing recipe IDs, input tags, time/energy and output counts.

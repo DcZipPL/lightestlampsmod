@@ -6,7 +6,7 @@ case "${1:-}" in
   *) echo "Choose mekanism or kubejs"; exit 1;;
 esac
 kind="$1"
-candidate="$(realpath build/libs/lightestlamp-6.1.0.jar)"
+candidate="$(realpath build/libs/lightestlamp-6.1.1.jar)"
 harness="$(mktemp -d)"
 cp settings.gradle "$harness/settings.gradle"
 cat >"$harness/build.gradle" <<'GRADLE'
