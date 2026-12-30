@@ -1,0 +1,90 @@
+name: Publish verified Lightest Lamps 6.1.1 to GitHub
+on:
+  push:
+    branches:
+      - maintenance/github-release-6.1.1
+    paths:
+      - .github/workflows/github-release-6.1.1.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: DcZipPL/lightestlampsmod
+      RELEASE_TAG: v6.1.1
+      TESTED_HEAD: 5aa5981ccbbf955906513788552b951e19267dcb
+      PREVIOUS_TESTED_HEAD: b8f1d148e2a47faf17538f375eb55637a773a1a9
+      TESTED_TREE: 638435e4659aa925ecad42800ee88c8e60405ed9
+      EXPECTED_SHA256: 1586f235a0eac1cd26da89b939eac64e68166a7a3eca18a957b0e62533c03483
+    steps:
+      - name: Verify the exact version branch and completed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          test "$(gh api "repos/$GH_REPO/branches/26.1.2" --jq .commit.sha)" = "$TESTED_HEAD"
+          test "$(gh api "repos/$GH_REPO/git/commits/$TESTED_HEAD" --jq .tree.sha)" = "$TESTED_TREE"
+          for ref in "$TESTED_HEAD" "$PREVIOUS_TESTED_HEAD"; do
+            gh api "repos/$GH_REPO/git/trees/$ref?recursive=1" | jq -S '[.tree[] | select(.type=="blob" and (.path | startswith("scripts/") | not)) | {path,sha}]' > "$ref.json"
+          done
+          cmp "$TESTED_HEAD.json" "$PREVIOUS_TESTED_HEAD.json"
+          for id in 52765501992 52765501957; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg head "$TESTED_HEAD" '.head_sha == $head and .status == "completed" and .conclusion == "success"'
+          done
+          for id in 52765011668 52765011752 52765011705 52765011710 52765011682; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg head "$PREVIOUS_TESTED_HEAD" '.head_sha == $head and .status == "completed" and .conclusion == "success"'
+          done
+          gh api "repos/$GH_REPO/actions/artifacts/18246862450" | jq -e --arg head "$TESTED_HEAD" '.expired == false and .workflow_run.head_sha == $head and .digest == "sha256:d181cdba8df2b108e418d8089bd8c5c4c83379404ed0ef2820994908312237bd"'
+          for tag in "$RELEASE_TAG" 6.1.1; do
+            gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          done
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+      - name: Download the exact verified package
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52765501992
+          artifact-ids: 18246862450
+          merge-multiple: true
+          path: release
+      - name: Publish only to GitHub Releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          test -f lightestlamp-6.1.1.jar
+          printf '%s  %s\n' "$EXPECTED_SHA256" lightestlamp-6.1.1.jar | tee SHA256SUMS.txt | sha256sum --check
+          unzip -p lightestlamp-6.1.1.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[26.1.2.130,)"'
+          unzip -p lightestlamp-6.1.1.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[26.1.2]"'
+          unzip -p lightestlamp-6.1.1.jar META-INF/neoforge.mods.toml | grep -Fx 'version="6.1.1"'
+          cat > notes.md <<'NOTES'
+          ## Lightest Lamps 6.1.1 — Minecraft 26.1.2 (NeoForge)
+
+          Requires NeoForge **26.1.2.130** or newer compatible patch and Java **25**. Use 6.0.4 for Minecraft 1.21.1.
+
+          ### Fixes
+          - Fix the two optional lanthanum SAG Mill recipes for Ender IO 9.0.8-alpha.
+          - Fix the two optional lanthanum Pulverizer recipes for Oritech 2.0.0-exp17.
+          - Preserve existing recipe IDs, input tags, energy/time and output amounts.
+
+          These issues were found in a real ATM11 1.0.0 server run. [Actual isolated Ender IO and Oritech runtime tests](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52765501957) verify all four recipes and their output counts.
+
+          ### Verification
+          [Core packaged tests and migration](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52765501992), [graphical JEI](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52765011752), [dedicated recipe sync](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52765011705), [KubeJS/community Mekanism](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52765011710), and [isolated ScalableLux](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52765011682) passed on the same JAR SHA-256. These are scoped compatibility tests, not certification of every feature in any modpack. Back up your world before upgrading.
+
+          SHA-256: `1586f235a0eac1cd26da89b939eac64e68166a7a3eca18a957b0e62533c03483`
+
+          Source: [26.1.2](https://github.com/DcZipPL/lightestlampsmod/tree/5aa5981ccbbf955906513788552b951e19267dcb).
+          NOTES
+          gh release create "$RELEASE_TAG" lightestlamp-6.1.1.jar SHA256SUMS.txt --repo "$GH_REPO" --target "$TESTED_HEAD" --title "Lightest Lamps 6.1.1 (Minecraft 26.1.2)" --notes-file notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isDraft,assets
