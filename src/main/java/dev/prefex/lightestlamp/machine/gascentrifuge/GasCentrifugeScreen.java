@@ -1,5 +1,6 @@
 package dev.prefex.lightestlamp.machine.gascentrifuge;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.prefex.lightestlamp.Config;
 import dev.prefex.lightestlamp.Util;
 import dev.prefex.lightestlamp.util.network.PacketButtonModeControl;
@@ -210,7 +211,7 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
         int marginHorizontal = (width - imageWidth) / 2;
         int marginVertical = (height - imageHeight) / 2;
 
-        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         // Clicked Redstone button
         if (mouseX - marginHorizontal >= 9 && mouseX - marginHorizontal <= 20)
         {
