@@ -1,6 +1,5 @@
 package dev.prefex.lightestlamp.blocks;
 
-import com.mojang.serialization.MapCodec;
 import dev.prefex.lightestlamp.entities.OmegaLampBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -10,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 
 // TODO: Move to normal lamp block
 public class OmegaLampBlock extends LightestLampBlock {
-    private final MapCodec<? extends BaseEntityBlock> codec = MapCodec.unit(this);
 
     public OmegaLampBlock(Properties properties) {
         this(properties, false);
@@ -18,11 +16,6 @@ public class OmegaLampBlock extends LightestLampBlock {
 
     public OmegaLampBlock(Properties properties, boolean luminant) {
         super(properties, Type.NORMAL, Tier.OMEGA, luminant);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return codec;
     }
 
     @Nullable

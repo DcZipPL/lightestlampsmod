@@ -1,6 +1,5 @@
 package dev.prefex.lightestlamp.blocks;
 
-import com.mojang.serialization.MapCodec;
 import dev.prefex.lightestlamp.entities.AlchemicalLampBlockEntity;
 import dev.prefex.lightestlamp.init.ModBlockEntities;
 import net.minecraft.ChatFormatting;
@@ -29,11 +28,6 @@ public class AlchemicalLampBlock extends BaseEntityBlock
     public AlchemicalLampBlock(Properties properties)
     {
         super(properties);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return MapCodec.unit(this);
     }
 
     @Override

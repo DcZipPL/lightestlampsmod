@@ -65,8 +65,8 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
             default -> "tooltip.lightestlamp.machine.err_na";
         };
 
-        int marginHorizontal = (width - getXSize()) / 2;
-        int marginVertical = (height - getYSize()) / 2;
+        int marginHorizontal = (width - imageWidth) / 2;
+        int marginVertical = (height - imageHeight) / 2;
 
         HoverChecker checker = new HoverChecker(marginHorizontal+9,marginHorizontal+20,marginVertical+20,marginVertical+9);
         if (checker.checkHover(x,y))
@@ -154,10 +154,10 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
     public void extractBackground(GuiGraphicsExtractor graphics, int pMouseX, int pMouseY, float pPartialTick) {
         super.extractBackground(graphics, pMouseX, pMouseY, pPartialTick);
 
-        int x = (this.width - this.getXSize()) / 2;
-        int y = (this.height - this.getYSize()) / 2;
+        int x = (this.width - this.imageWidth) / 2;
+        int y = (this.height - this.imageHeight) / 2;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, this.getXSize(), this.getYSize(), 256,256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, this.imageWidth, this.imageHeight, 256,256);
 
         int i = this.leftPos;
         int j = this.topPos;
@@ -177,8 +177,8 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
             textureBlit(graphics, i + 153, j + 19 + 1 - 3, 218, 99 - 1 - 50, 14, 51);
         }
 
-        int marginHorizontal = (width - getXSize()) / 2;
-        int marginVertical = (height - getYSize()) / 2;
+        int marginHorizontal = (width - imageWidth) / 2;
+        int marginVertical = (height - imageHeight) / 2;
         // Left button: clickable redstone mode.
         switch (sc.data.get(1)) {
             case 0 -> textureBlit(graphics, marginHorizontal + 9, marginVertical + 9, 176, 128, 12, 12);
@@ -207,8 +207,8 @@ public class GasCentrifugeScreen extends AbstractContainerScreen<GasCentrifugeMe
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y();
-        int marginHorizontal = (width - getXSize()) / 2;
-        int marginVertical = (height - getYSize()) / 2;
+        int marginHorizontal = (width - imageWidth) / 2;
+        int marginVertical = (height - imageHeight) / 2;
 
         if (event.button() != 0) return super.mouseClicked(event, doubleClick);
         // Clicked Redstone button

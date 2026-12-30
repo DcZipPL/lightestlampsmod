@@ -4,6 +4,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class Config {
 
+    public static final String SERVER_CONFIG_FILE = "lightestlamp-server.toml";
     public static final String CATEGORY_RESOURCES = "resources";
     public static final String CATEGORY_TWEAKS = "tweaks";
 

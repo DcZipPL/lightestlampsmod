@@ -1,6 +1,5 @@
 package dev.prefex.lightestlamp.machine.gascentrifuge;
 
-import com.mojang.serialization.MapCodec;
 import dev.prefex.lightestlamp.init.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,16 +33,10 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 @ParametersAreNonnullByDefault
 public class GasCentrifugeBlock extends BaseEntityBlock
 {
-    public static final MapCodec<GasCentrifugeBlock> CODEC = simpleCodec(GasCentrifugeBlock::new);
 
     public GasCentrifugeBlock(Block.Properties builder) {
         super(builder);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIT, Boolean.FALSE));
-    }
-
-    @Override
-    protected MapCodec<? extends GasCentrifugeBlock> codec() {
-        return CODEC;
     }
 
     @Nullable

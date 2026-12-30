@@ -3,19 +3,19 @@ package dev.prefex.lightestlamp.datagen;
 import dev.prefex.lightestlamp.init.ModBlocks;
 import dev.prefex.lightestlamp.init.ModItems;
 import net.minecraft.data.loot.BlockLootSubProvider;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.data.loot.LootTableSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 
 public class ModLootTables extends BlockLootSubProvider {
-	protected ModLootTables(HolderLookup.Provider registries) {
-		super(Collections.emptySet(), FeatureFlags.REGISTRY.allFlags(), registries);
+	protected ModLootTables(LootTableSubProvider.Context context) {
+		super(Collections.emptySet(), FeatureFlags.REGISTRY.allFlags(), context);
 	}
 
 	@Override
@@ -44,22 +44,22 @@ public class ModLootTables extends BlockLootSubProvider {
 		this.dropSelf(ModBlocks.RADON_TUBE_BLOCK.get());
 		this.dropSelf(ModBlocks.VANTA_BLACK.get());
 		this.add(ModBlocks.NEON_BLOCK.get(), block ->createSingleItemTableWithSilkTouch(
-				block, ModItems.NEON_DUST.get(), UniformGenerator.between(1,4)
+				block, ModItems.NEON_DUST.get(), ContextIntProviders.between(1,4)
 		));
 		this.add(ModBlocks.ARGON_BLOCK.get(), block ->createSingleItemTableWithSilkTouch(
-				block, ModItems.ARGON_DUST.get(), UniformGenerator.between(1,4)
+				block, ModItems.ARGON_DUST.get(), ContextIntProviders.between(1,4)
 		));
 		this.add(ModBlocks.KRYPTON_BLOCK.get(), block ->createSingleItemTableWithSilkTouch(
-				block, ModItems.KRYPTON_DUST.get(), UniformGenerator.between(1,4)
+				block, ModItems.KRYPTON_DUST.get(), ContextIntProviders.between(1,4)
 		));
 		this.add(ModBlocks.XENON_BLOCK.get(), block ->createSingleItemTableWithSilkTouch(
-				block, ModItems.XENON_DUST.get(), UniformGenerator.between(1,4)
+				block, ModItems.XENON_DUST.get(), ContextIntProviders.between(1,4)
 		));
 		this.add(ModBlocks.RADON_BLOCK.get(), block ->createSingleItemTableWithSilkTouch(
-				block, ModItems.RADON_DUST.get(), UniformGenerator.between(1,4)
+				block, ModItems.RADON_DUST.get(), ContextIntProviders.between(1,4)
 		));
 		this.add(ModBlocks.GLOWING_GLASS_BLOCK.get(), block ->createSingleItemTableWithSilkTouch(
-				block, Items.GLOWSTONE_DUST, UniformGenerator.between(1,4)
+				block, Items.GLOWSTONE_DUST, ContextIntProviders.between(1,4)
 		));
 		this.add(ModBlocks.LANTHANUM_ORE.get(), block -> createOreDrop(ModBlocks.LANTHANUM_ORE.get(),ModItems.RAW_LANTHANUM.get()));
 		this.dropSelf(ModBlocks.GLOWSTONE_CENTRIFUGE.get());

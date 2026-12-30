@@ -5,10 +5,9 @@ import dev.prefex.lightestlamp.datagen.tags.ModTagsProvider;
 import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import java.util.Collections;
-import java.util.List;
 
 @EventBusSubscriber(modid = Util.MOD_ID)
 public class DataGenerators {
@@ -24,12 +23,13 @@ public class DataGenerators {
         gatherCommon(event);
     }
 
+    @SubscribeEvent
+    public static void gatherRegistries(GatherDataRegistryEntriesEvent event) {
+        event.recipe(ModRecipeProvider::new)
+                .lootTable(new LootTableProvider.SubProviderEntry(ModLootTables::new, LootContextParamSets.BLOCK));
+    }
+
     private static void gatherCommon(GatherDataEvent event) {
-        event.createProvider(ModRecipeProvider.Runner::new);
-        event.createProvider((output, lookup) -> new LootTableProvider(
-                output, Collections.emptySet(),
-                List.of(new LootTableProvider.SubProviderEntry(ModLootTables::new, LootContextParamSets.BLOCK)),
-                lookup));
         event.createProvider((output, lookup) -> new ModTagsProvider.ModBlockTagsProvider(output, lookup, Util.MOD_ID));
     }
 }

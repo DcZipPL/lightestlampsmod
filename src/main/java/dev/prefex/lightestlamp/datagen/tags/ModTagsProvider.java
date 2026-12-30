@@ -25,9 +25,9 @@ public class ModTagsProvider {
 
 		@Override
 		protected void addTags(HolderLookup.@NotNull Provider pProvider) {
-			this.tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.LANTHANUM_ORE.get());
-			this.tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.LANTHANUM_ORE.get());
-			this.tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.GLOWSTONE_CENTRIFUGE.get());
+			this.tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.LANTHANUM_ORE.getKey());
+			this.tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.LANTHANUM_ORE.getKey());
+			this.tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.GLOWSTONE_CENTRIFUGE.getKey());
 		}
 	}
 	public static class ModItemTagsProvider extends TagsProvider<Item> {

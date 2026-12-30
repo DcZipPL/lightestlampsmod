@@ -1,6 +1,5 @@
 package dev.prefex.lightestlamp.blocks;
 
-import com.mojang.serialization.MapCodec;
 import dev.prefex.lightestlamp.entities.NormalLampBlockEntity;
 import dev.prefex.lightestlamp.lighting.LampLightManager;
 import dev.prefex.lightestlamp.lighting.LampProfile;
@@ -71,11 +70,6 @@ public class LightestLampBlock extends BaseEntityBlock {
 
     public boolean isActive(BlockState state) {
         return profile.alwaysActive() || !state.getValue(BlockStateProperties.POWERED);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return MapCodec.unit(this);
     }
 
     @Override
