@@ -29,7 +29,7 @@ public final class AddonRecipeSmoke {
         String type=addon.equals("enderio")?"enderio:sag_milling":"oritech:pulverizer";
         for (String material : new String[]{"ingot","raw"}) {
             int amount=material.equals("raw")?2:1;
-            String name=addon.equals("enderio")?"lanthanum_"+material+"_sag_milling":"lanthanum_"+material+"_grinding";
+            String name=(material.equals("raw")?"raw_lanthanum":"lanthanum_ingot")+(addon.equals("enderio")?"_sag_milling":"_grinding");
             String id="lightestlamp:compat/"+addon+"/"+name;
             var holder=recipes.stream().filter(h->h.id().identifier().toString().equals(id)).findFirst().orElseThrow(()->new IllegalStateException("Missing recipe "+id));
             var recipe=holder.value();

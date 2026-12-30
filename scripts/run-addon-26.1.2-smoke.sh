@@ -56,6 +56,8 @@ if [[ "$kind" == enderio ]]; then
 else
     curl -fsSL --retry 3 'https://cdn.modrinth.com/data/4sYI62kA/versions/ZJ7bP5Jm/oritech-2.0.0-exp17.jar' -o "$harness/run/mods/oritech.jar"
     echo "593b40af806e46c83bf43e4fa0dff75720d7afc66cea49bd2e6e86d0d37dbd1efb93969f923562022ee1c8dfe7117dfeecc8e7394be42b9f167b1246f0de248a  $harness/run/mods/oritech.jar" | sha512sum -c
+    curl -fsSL --retry 3 'https://cdn.modrinth.com/data/8BmcQJ2H/versions/1MNDO4Vd/geckolib-neoforge-26.1.2-5.5.3.jar' -o "$harness/run/mods/geckolib.jar"
+    echo "461ee6e3d04ec3f8e9f7262a31f5996cc73593a7250f2fd1bede09d498275a80acbf15ed1377229fde6539279c7d31403eab3bc4549d7e432eab7ae49fe26dc7  $harness/run/mods/geckolib.jar" | sha512sum -c
 fi
 printf 'eula=true\n' >"$harness/run/eula.txt"
 printf '%s\n' 'level-type=minecraft:flat' 'generate-structures=false' 'online-mode=true' 'server-ip=127.0.0.1' 'server-port=25575' 'view-distance=3' 'simulation-distance=3' >"$harness/run/server.properties"
