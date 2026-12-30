@@ -63,6 +63,11 @@ public final class PortSmoke {
                 return;
             }
             started=tick;
+            var oreId=net.minecraft.resources.Identifier.fromNamespaceAndPath("lightestlamp","lanthanum_ore");
+            var ore=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.FEATURE).getOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.FEATURE,oreId)).value();
+            var placed=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE).getOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PLACED_FEATURE,oreId)).value();
+            require(ore instanceof net.minecraft.world.level.levelgen.feature.OreFeature feature && feature.size()==5 && feature.targetStates().size()==1 && feature.targetStates().getFirst().state().is(ModBlocks.LANTHANUM_ORE.get()) && feature.discardChanceOnAirExposure()==0 && placed.feature().value()==ore && placed.placement().size()==4 && placed.placement().getFirst() instanceof net.minecraft.world.level.levelgen.placement.CountPlacement count && count.count().getMinValue()==8 && count.count().getMaxValue()==8,"Lanthanum feature migration changed");
+            System.out.println("PORT_SMOKE_ORE_FEATURE: size=5 count=8 target=true");
             var recipes=event.getServer().getRecipeManager().getRecipes().stream()
                     .filter(h -> h.value() instanceof GasCentrifugeRecipe)
                     .map(h -> h.id().identifier().getPath()).collect(Collectors.toSet());
