@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dedicated-jei"
           cd "$RUNNER_TEMP/dedicated-jei"
           mkdir -p server evidence
-          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.0.jar" lightest.jar
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.2.1.jar" lightest.jar
           sha256sum lightest.jar | tee evidence/candidate.sha256
           curl -fsSL --retry 3 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
           echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c

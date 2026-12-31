@@ -26,6 +26,11 @@ jobs:
           python3 scripts/verify-generated-resources.py src/generated/resources "$RUNNER_TEMP/lightestlamp-datagen"
       - name: Run packaged standalone server and restart
         run: bash scripts/run-port-smoke.sh
+      - name: Run packaged standalone server and restart on earlier stable NeoForge 26.3.0.102
+        run: |
+          mv port-smoke-evidence port-smoke-26.3.0.119
+          LIGHTEST_TEST_NEOFORGE=26.3.0.102 bash scripts/run-port-smoke.sh
+          mv port-smoke-evidence port-smoke-26.3.0.102
       - name: Seed actual 6.1.0 saved world
         run: bash scripts/run-world-upgrade.sh seed
       - name: Upgrade saved world and legacy server config, restart
@@ -37,6 +42,8 @@ jobs:
           name: lightestlamp-26.3-core-evidence
           path: |
             port-smoke-evidence/
+            port-smoke-26.3.0.119/
+            port-smoke-26.3.0.102/
             world-upgrade-evidence/
           if-no-files-found: ignore
       - name: Archive development package

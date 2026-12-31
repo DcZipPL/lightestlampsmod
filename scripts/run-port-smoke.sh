@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-candidate="$(realpath build/libs/lightestlamp-6.2.0.jar)"
+candidate="$(realpath build/libs/lightestlamp-6.2.1.jar)"
 harness="$(mktemp -d)"
 cp settings.gradle "$harness/settings.gradle"
 cat >"$harness/build.gradle" <<'GRADLE'
@@ -13,7 +13,7 @@ dependencies {
     compileOnly files('run/mods/lightestlamp.jar')
 }
 neoForge {
-    version = '26.3.0.119'
+    version = System.getenv('LIGHTEST_TEST_NEOFORGE') ?: '26.3.0.119'
     runs {
         server {
             type = 'server'
