@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - '26.3'
+      - 'maintenance/26.3-chillcraft-compat'
     paths:
       - 'gradle.properties'
       - 'build.gradle'
@@ -17,6 +18,17 @@ jobs:
   sync:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - loader: '26.3.0.102'
+            installer_sha: e26e42b0414da4f68840835b4d637928b971a01852b32b6424747290f84e9f1c
+          - loader: '26.3.0.119'
+            installer_sha: 59c2e0cc29382afba2935f8314e42d5f4ce8b22b361a7ed27a15cedcd21a7309
+    env:
+      TEST_NEOFORGE: ${{ matrix.loader }}
+      TEST_INSTALLER_SHA: ${{ matrix.installer_sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,8 +81,8 @@ jobs:
           PY
           (
             cd server
-            curl -fsSL --retry 3 'https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar' -o installer.jar
-            echo '59c2e0cc29382afba2935f8314e42d5f4ce8b22b361a7ed27a15cedcd21a7309  installer.jar' | sha256sum -c
+            curl -fsSL --retry 3 "https://maven.neoforged.net/releases/net/neoforged/neoforge/$TEST_NEOFORGE/neoforge-$TEST_NEOFORGE-installer.jar" -o installer.jar
+            printf '%s  installer.jar\n' "$TEST_INSTALLER_SHA" | sha256sum -c
             java -jar installer.jar --installServer > ../evidence/install.log 2>&1
             mkdir -p mods
             cp ../lightest.jar mods/lightest.jar
@@ -87,7 +99,7 @@ jobs:
               id 'net.neoforged.moddev' version '2.0.152'
           }
           java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-          neoForge { version = '26.3.0.119' }
+          neoForge { version = System.getenv('TEST_NEOFORGE') }
           dependencies { compileOnly files('../lightest.jar','../jei.jar') }
           GRADLE
           cat > probe/src/main/resources/META-INF/neoforge.mods.toml <<'TOML'
@@ -119,7 +131,7 @@ jobs:
           cat > fixture.json <<'JSON'
           {
             "name":"lightest-dedicated-jei",
-            "targets":[{"minecraft":"26.3","loader":"neoforge","loaderVersion":"26.3.0.119"}],
+            "targets":[{"minecraft":"26.3","loader":"neoforge","loaderVersion":"TEST_LOADER_PLACEHOLDER"}],
             "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei.jar","match":"always"},{"path":"mezz.jar","match":"always"},{"path":"probe.jar","match":"always"}],
             "files":[{"from":"fixture-options.txt","to":"options.txt"}],
             "game":{"args":["--quickPlayMultiplayer","127.0.0.1:25579"]},
@@ -130,6 +142,8 @@ jobs:
             "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
           }
           JSON
+          sed -i "s/TEST_LOADER_PLACEHOLDER/$TEST_NEOFORGE/g" fixture.json
+          python3 -m json.tool fixture.json >/dev/null
           cat > find-window.sh <<'FINDWINDOW'
           # SDL3 may not expose a WM_NAME that xdotool's title search recognizes.
           # The isolated X server contains only the fixture client. Choose the largest mapped child.
@@ -156,7 +170,7 @@ jobs:
           set -euo pipefail
           mkfifo console
           exec 3<> console
-          (cd server; exec java -Xms512m -Xmx2200m @libraries/net/neoforged/neoforge/26.3.0.119/unix_args.txt nogui) <&3 3>&- > evidence/server.log 2>&1 &
+          (cd server; exec java -Xms512m -Xmx2200m "@libraries/net/neoforged/neoforge/$TEST_NEOFORGE/unix_args.txt" nogui) <&3 3>&- > evidence/server.log 2>&1 &
           server_pid=$!
           cleanup() {
             if kill -0 "$server_pid" 2>/dev/null; then printf 'stop\n' >&3; wait "$server_pid" || true; fi
@@ -244,7 +258,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: dedicated-jei-26.3-evidence
+          name: dedicated-jei-${{ matrix.loader }}-evidence
           path: ${{ runner.temp }}/dedicated-jei/evidence/
           retention-days: 7
           if-no-files-found: warn
