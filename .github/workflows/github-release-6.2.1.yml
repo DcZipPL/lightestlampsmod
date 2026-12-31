@@ -1,0 +1,83 @@
+name: Publish verified Lightest Lamps 6.2.1 to GitHub
+on:
+  push:
+    branches:
+      - maintenance/github-release-6.2.1
+    paths:
+      - .github/workflows/github-release-6.2.1.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: DcZipPL/lightestlampsmod
+      RELEASE_TAG: v6.2.1
+      TESTED_HEAD: b941593c54306ce5c1b6d630e25535d8a4763b6b
+      TESTED_TREE: 327ff6d58d860d7ed554764a13d2528a7ffaa8c8
+      EXPECTED_SHA256: 557e254b2a017656784770b40e7b78f46b2bdb27af09c313faf26b76b81f8968
+    steps:
+      - name: Verify the exact version branch and completed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          test "$(gh api "repos/$GH_REPO/branches/26.3" --jq .commit.sha)" = "$TESTED_HEAD"
+          test "$(gh api "repos/$GH_REPO/git/commits/$TESTED_HEAD" --jq .tree.sha)" = "$TESTED_TREE"
+          for id in 52974374098 52974374148 52974374139 52974374052 52974374090; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg head "$TESTED_HEAD" '.head_sha == $head and .status == "completed" and .conclusion == "success"'
+          done
+          gh api "repos/$GH_REPO/actions/artifacts/18333718828" | jq -e --arg head "$TESTED_HEAD" '.expired == false and .workflow_run.head_sha == $head and .digest == "sha256:0b1126ee9eb9eadeefc4690da4c8f43858bc11f73fc569cdbecaec77a528e62a"'
+          for tag in "$RELEASE_TAG" 6.2.1; do
+            gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          done
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+      - name: Download the exact verified package
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52974374098
+          artifact-ids: 18333718828
+          merge-multiple: true
+          path: release
+      - name: Publish only to GitHub Releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          test -f lightestlamp-6.2.1.jar
+          printf '%s  %s\n' "$EXPECTED_SHA256" lightestlamp-6.2.1.jar | tee SHA256SUMS.txt | sha256sum --check
+          unzip -p lightestlamp-6.2.1.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[26.3.0.102,)"'
+          unzip -p lightestlamp-6.2.1.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[26.3]"'
+          unzip -p lightestlamp-6.2.1.jar META-INF/neoforge.mods.toml | grep -Fx 'version="6.2.1"'
+          cat > notes.md <<'NOTES'
+          ## Lightest Lamps 6.2.1 — Minecraft 26.3 (NeoForge)
+
+          Requires NeoForge **26.3.0.102** or newer compatible patch and Java **25**.
+          Use **6.1.1** for Minecraft 26.1.2 and **6.0.4** for Minecraft 1.21.1; the JARs are version-specific.
+
+          ### Compatibility patch
+          - Lower the minimum supported NeoForge version from 26.3.0.119 to 26.3.0.102, the stable version used by ChillCraft 26.3 NeoForge 13.1.2.14.
+          - Keep the build target at NeoForge 26.3.0.119. All compiled classes and game resources are byte-identical to 6.2.0; only the mod version and loader minimum in the packaged metadata changed.
+
+          ### Verification
+          - Actual [ChillCraft 13.1.2.14 server pack](https://www.curseforge.com/minecraft/modpacks/chillcraft-cc1/files/10089328) on its original NeoForge 26.3.0.102, with 88 preinstalled mod JARs: baseline and exact candidate ran on a disposable world. Verified cross-chunk Luminant light, removal, darkness and persisted centrifuge state after restart. Server smoke test only, not a full client modpack certification.
+          - [Packaged core on both loader endpoints and saved-world migration](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52974374098), [dedicated graphical clients on both loader endpoints](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52974374148), [graphical JEI bookmarks](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52974374139), [isolated ScalableLux](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52974374052), and [community Horizon Mekanism](https://github.com/DcZipPL/lightestlampsmod/actions/runs/52974374090) all passed on the same JAR SHA-256.
+
+          Optional integration limitations remain as in 6.2.0: Horizon Mekanism is a community fork; official Mekanism, KubeJS, Ender IO and Oritech 26.3 runtime binaries were not verified. Back up your world before upgrading.
+
+          SHA-256: `557e254b2a017656784770b40e7b78f46b2bdb27af09c313faf26b76b81f8968`
+
+          Source: [26.3](https://github.com/DcZipPL/lightestlampsmod/tree/b941593c54306ce5c1b6d630e25535d8a4763b6b).
+          NOTES
+          gh release create "$RELEASE_TAG" lightestlamp-6.2.1.jar SHA256SUMS.txt --repo "$GH_REPO" --target "$TESTED_HEAD" --title "Lightest Lamps 6.2.1 (Minecraft 26.3)" --notes-file notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isDraft,assets
