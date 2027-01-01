@@ -1,0 +1,91 @@
+name: Publish verified Lightest Lamps 6.3.0 to GitHub
+on:
+  push:
+    branches:
+      - maintenance/github-release-6.3.0
+    paths:
+      - .github/workflows/github-release-6.3.0.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: DcZipPL/lightestlampsmod
+      RELEASE_TAG: v6.3.0
+      TESTED_HEAD: c6bff2501a8fee4546e75f691958651816d70182
+      TESTED_TREE: 58d4cd325ea97f5fabb31fd924ab3e461439ed3b
+      EXPECTED_SHA256: a6dd3d952af79d52fd6110e30cc008b16559c34635078ed6c314ccdb41ceebb1
+    steps:
+      - name: Verify the exact version branch and completed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          test "$(gh api "repos/$GH_REPO/branches/26.2" --jq .commit.sha)" = "$TESTED_HEAD"
+          test "$(gh api "repos/$GH_REPO/git/commits/$TESTED_HEAD" --jq .tree.sha)" = "$TESTED_TREE"
+          for id in 53146065157 53146065143; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg head "$TESTED_HEAD" '.head_sha == $head and .status == "completed" and .conclusion == "success"'
+          done
+          # Only the test-only dedicated probe metadata changed after these runs.
+          TESTED_PARENT=a62aaea643538bd1fa488262970af33f5350312e
+          test "$(gh api "repos/$GH_REPO/git/commits/$TESTED_HEAD" --jq .parents[0].sha)" = "$TESTED_PARENT"
+          gh api "repos/$GH_REPO/compare/$TESTED_PARENT...$TESTED_HEAD" | jq -e '.files | length == 1 and .[0].filename == ".github/workflows/dedicated-jei-26.2.yml"'
+          for id in 53145904381 53145904346 53145904369; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg head "$TESTED_PARENT" '.head_sha == $head and .status == "completed" and .conclusion == "success"'
+          done
+          gh api "repos/$GH_REPO/actions/artifacts/18403833657" | jq -e --arg head "$TESTED_HEAD" '.expired == false and .workflow_run.head_sha == $head and .digest == "sha256:71ebbd6b7896807754e75a0f32d56f8b7e8c74b451d044b3ef4297f8f967012d"'
+          for tag in "$RELEASE_TAG" 6.3.0; do
+            gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          done
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+      - name: Download the exact verified package
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53146065157
+          artifact-ids: 18403833657
+          merge-multiple: true
+          path: release
+      - name: Publish only to GitHub Releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          test -f lightestlamp-6.3.0.jar
+          printf '%s  %s\n' "$EXPECTED_SHA256" lightestlamp-6.3.0.jar | tee SHA256SUMS.txt | sha256sum --check
+          unzip -p lightestlamp-6.3.0.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[26.2.0.95,)"'
+          unzip -p lightestlamp-6.3.0.jar META-INF/neoforge.mods.toml | grep -Fx 'versionRange="[26.2]"'
+          unzip -p lightestlamp-6.3.0.jar META-INF/neoforge.mods.toml | grep -Fx 'version="6.3.0"'
+          cat > notes.md <<'NOTES'
+          ## Lightest Lamps 6.3.0 — Minecraft 26.2 (NeoForge)
+
+          Requires NeoForge **26.2.0.95** or newer compatible patch and Java **25**. The JAR targets Minecraft **26.2 only**. Use **6.2.1** for Minecraft 26.3, **6.1.1** for Minecraft 26.1.2 and **6.0.4** for Minecraft 1.21.1.
+
+          ### Port and compatibility
+          - Preserve wall-blocking lamps, Luminant light across empty chunk sections, shared-source cleanup, fluid restoration, and centrifuge items, power and operating modes.
+          - Adapt vanilla's colored-block, tag and light-dampening APIs for 26.2.
+          - Optional JEI integration tested with the stable 30.42.0.236 release plus MezzConfig 0.7.6, the exact versions used by Bleach Rebirth 2.2 and Shiner's Black Clover 2.1.
+          - Preserve the four Lanthanum intermediate items, two datapack chemicals and all fifteen recipe identities/outputs for the upstream-style Horizon Mekanism community port. The alternative Modern Mekanism 10.8.8 fork uses a divergent chemical/recipe schema and is not supported by this verification. Official Mekanism, KubeJS, Ender IO and Oritech 26.2 runtime binaries were not verified.
+
+          ### Verification
+          - [Packaged core, lighting, item transfer and 6.0.4 saved-world migration](https://github.com/DcZipPL/lightestlampsmod/actions/runs/53146065157), [dedicated graphical client and server JEI synchronization](https://github.com/DcZipPL/lightestlampsmod/actions/runs/53146065143), [graphical JEI bookmarks and model rendering](https://github.com/DcZipPL/lightestlampsmod/actions/runs/53145904381), [isolated ScalableLux 0.2.1+neoforge.729d9d3](https://github.com/DcZipPL/lightestlampsmod/actions/runs/53145904346), [community Horizon Mekanism 10.8.0.2](https://github.com/DcZipPL/lightestlampsmod/actions/runs/53145904369) passed with the identical JAR SHA-256.
+          - Reconstructed dedicated server using all 33 mod files and the original overrides of [Bleach Rebirth Chronicles 2.2](https://www.curseforge.com/minecraft/modpacks/bleach-rebirth-chronicles-bleachcraft-rebirth/files/10587935) at the pack's NeoForge 26.2.0.95. Actual test-only probe verified cross-chunk and wall-aware lighting, cleanup, transaction rollback, and saved machine state across restart. This is a server smoke test of the reconstructed manifest, not full client pack certification.
+
+          Back up your world before upgrading.
+
+          SHA-256: `a6dd3d952af79d52fd6110e30cc008b16559c34635078ed6c314ccdb41ceebb1`
+
+          Source: [26.2](https://github.com/DcZipPL/lightestlampsmod/tree/c6bff2501a8fee4546e75f691958651816d70182).
+          NOTES
+          gh release create "$RELEASE_TAG" lightestlamp-6.3.0.jar SHA256SUMS.txt --repo "$GH_REPO" --target "$TESTED_HEAD" --title "Lightest Lamps 6.3.0 (Minecraft 26.2)" --notes-file notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isDraft,assets
