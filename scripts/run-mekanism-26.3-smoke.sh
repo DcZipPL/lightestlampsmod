@@ -14,7 +14,7 @@ dependencies {
     compileOnly fileTree('run/mods') { include '*.jar' }
 }
 neoForge {
-    version = '26.3.0.119'
+    version = '26.3.0.120'
     runs {
         server {
             type = 'server'

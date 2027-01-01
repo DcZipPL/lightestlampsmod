@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - '26.3'
+      - 'maintenance/26.3-neoforge-26.3.0.120'
       - 'maintenance/26.3-chillcraft-compat'
     paths:
       - 'gradle.properties'
@@ -24,8 +25,8 @@ jobs:
         include:
           - loader: '26.3.0.102'
             installer_sha: e26e42b0414da4f68840835b4d637928b971a01852b32b6424747290f84e9f1c
-          - loader: '26.3.0.119'
-            installer_sha: 59c2e0cc29382afba2935f8314e42d5f4ce8b22b361a7ed27a15cedcd21a7309
+          - loader: '26.3.0.120'
+            installer_sha: b547e1ff28d67906b0abdb7336bd2c65c5ff77cf24c1c1c4988ed4db81a7becc
     env:
       TEST_NEOFORGE: ${{ matrix.loader }}
       TEST_INSTALLER_SHA: ${{ matrix.installer_sha }}

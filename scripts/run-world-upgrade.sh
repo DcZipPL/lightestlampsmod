@@ -6,7 +6,7 @@ evidence="$PWD/world-upgrade-evidence"
 mkdir -p "$evidence"
 case "$stage" in
   seed) java_version=25; nf=26.1.2.130; mdg=2.0.151 ;;
-  upgrade) java_version=25; nf=26.3.0.119; mdg=2.0.152 ;;
+  upgrade) java_version=25; nf=26.3.0.120; mdg=2.0.152 ;;
   *) exit 2 ;;
 esac
 harness="$root/$stage"

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - '26.3'
+      - 'maintenance/26.3-neoforge-26.3.0.120'
     paths:
       - 'scripts/fixtures/jei-26.3-bookmarks-v3.json'
       - 'gradle.properties'
@@ -106,7 +107,7 @@ jobs:
           cat > fixture.json <<'JSON'
           {
             "name":"lightest-jei",
-            "targets":[{"minecraft":"26.3","loader":"neoforge","loaderVersion":"26.3.0.119"}],
+            "targets":[{"minecraft":"26.3","loader":"neoforge","loaderVersion":"26.3.0.120"}],
             "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei-port.jar","match":"always"},{"path":"mezz-port.jar","match":"always"}],
             "files":[{"from":"fixture26/level.dat","to":"saves/jei-fixture/level.dat"},{"from":"fixture26/data/minecraft/custom_boss_events.dat","to":"saves/jei-fixture/data/minecraft/custom_boss_events.dat"},{"from":"fixture26/data/minecraft/game_rules.dat","to":"saves/jei-fixture/data/minecraft/game_rules.dat"},{"from":"fixture26/data/minecraft/random_sequences.dat","to":"saves/jei-fixture/data/minecraft/random_sequences.dat"},{"from":"fixture26/data/minecraft/scheduled_events.dat","to":"saves/jei-fixture/data/minecraft/scheduled_events.dat"},{"from":"fixture26/data/minecraft/scoreboard.dat","to":"saves/jei-fixture/data/minecraft/scoreboard.dat"},{"from":"fixture26/data/minecraft/stopwatches.dat","to":"saves/jei-fixture/data/minecraft/stopwatches.dat"},{"from":"fixture26/data/minecraft/weather.dat","to":"saves/jei-fixture/data/minecraft/weather.dat"},{"from":"fixture26/data/minecraft/world_clocks.dat","to":"saves/jei-fixture/data/minecraft/world_clocks.dat"},{"from":"fixture26/data/minecraft/world_gen_settings.dat","to":"saves/jei-fixture/data/minecraft/world_gen_settings.dat"},{"from":"evidence/bookmarks.json","to":"config/jei/world/local/jei-fixture/bookmarks.json"}],
             "game":{"args":["--quickPlaySingleplayer","jei-fixture"]},
@@ -233,7 +234,7 @@ jobs:
           cd "${RUNNER_TEMP}/lightest-client"
           bookmarks=config/jei/world/local/jei-fixture/bookmarks.json
           LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port 6.2.1
-          instance=test-home/instances/lightest-jei/26.3-neoforge-26.3.0.119/game
+          instance=test-home/instances/lightest-jei/26.3-neoforge-26.3.0.120/game
           find "$instance/config/jei" -name bookmarks.json -type f -print | tee evidence/new-bookmark-paths.txt
           cp "$instance/$bookmarks" evidence/bookmarks-port.json
           python3 - <<'PY'

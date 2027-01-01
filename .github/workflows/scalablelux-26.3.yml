@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - '26.3'
+      - 'maintenance/26.3-neoforge-26.3.0.120'
     paths:
       - 'gradle.properties'
       - 'build.gradle'
