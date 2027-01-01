@@ -1,6 +1,6 @@
 package dev.prefex.lightestlamp.gametest;
 
-import mekanism.api.MekanismAPI;
+import mekanism.api.MekanismRegistries;
 import mekanism.api.chemical.ChemicalStackTemplate;
 import mekanism.api.recipes.MekanismRecipe;
 import mekanism.api.recipes.SingleInputRecipe;
@@ -29,8 +29,13 @@ public final class MekanismSmoke {
         require(!ModList.get().isLoaded("kubejs"),"Fixture not isolated");
         for (String item : List.of("crystal_lanthanum","shard_lanthanum","clump_lanthanum","dirty_dust_lanthanum"))
             require(BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath("lightestlamp",item)),"Missing item "+item);
-        for (String slurry : List.of("dirty_lanthanum","clean_lanthanum"))
-            require(MekanismAPI.CHEMICAL_REGISTRY.containsKey(Identifier.fromNamespaceAndPath("lightestlamp",slurry)),"Missing slurry "+slurry);
+        var chemicals=event.getServer().registryAccess().lookupOrThrow(MekanismRegistries.Keys.CHEMICAL);
+        for (String slurry : List.of("dirty_lanthanum","clean_lanthanum")) {
+            var key=net.minecraft.resources.ResourceKey.create(MekanismRegistries.Keys.CHEMICAL,Identifier.fromNamespaceAndPath("lightestlamp",slurry));
+            var chemical=chemicals.getOrThrow(key).value();
+            require(chemical.tint()==0xff78dde3 && chemical.icon().getPath().endsWith(slurry.startsWith("dirty")?"/dirty":"/clean"),"Incorrect slurry "+slurry);
+        }
+        var context=net.minecraft.world.item.crafting.display.SlotDisplayContext.fromLevel(event.getServer().overworld());
         var expected=Map.ofEntries(
 Map.entry("lanthanum_clump_from_ore","lightestlamp:clump_lanthanum@3"),
                 Map.entry("lanthanum_clump_from_raw","lightestlamp:clump_lanthanum@2"),
@@ -56,8 +61,11 @@ Map.entry("lanthanum_clump_from_ore","lightestlamp:clump_lanthanum@3"),
             var recipe=(MekanismRecipe<?>)holder.value();
             require(!recipe.isIncomplete(),"Unusable ingredient tag "+id);
             List<?> outputs;
-            if (recipe instanceof SingleInputRecipe single) outputs=single.getOutputDefinition();
-            else if (recipe instanceof TwoInputMekRecipe two) outputs=two.getOutputDefinition();
+            if (recipe instanceof SingleInputRecipe single) {
+                outputs=single.getOutputDefinition(context);
+            } else if (recipe instanceof TwoInputMekRecipe two) {
+                outputs=two.getOutputDefinition(context);
+            }
             else throw new IllegalStateException("Unknown recipe type "+id);
             require(outputs.size()==1,"Unexpected output count "+id);
             Object result=outputs.getFirst();
@@ -65,7 +73,7 @@ Map.entry("lanthanum_clump_from_ore","lightestlamp:clump_lanthanum@3"),
             if (result instanceof ItemStackTemplate stack)
                 output=BuiltInRegistries.ITEM.getKey(stack.item().value())+"@"+stack.count();
             else if (result instanceof ChemicalStackTemplate stack)
-                output=MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.chemical().value())+"@"+stack.amount();
+                output=stack.chemical().unwrapKey().orElseThrow().identifier()+"@"+stack.amount();
             else throw new IllegalStateException("Unexpected output "+result);
             actual.put(id.getPath().substring("compat/mekanism/".length()),output);
         }

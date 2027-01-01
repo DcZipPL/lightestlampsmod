@@ -37,13 +37,7 @@ repositories {
             includeGroup 'com.github.rtyley'
         }
     }
-    // No official Mekanism binary for 26.2 yet. The unofficial Modern Mekanism
-    // API is a compile-time fixture only, not a required or bundled dependency.
-    maven {
-        name = 'CurseMaven'
-        url = 'https://cursemaven.com'
-        content { includeGroup 'curse.maven' }
-    }
+
 }
 
 neoForge {
@@ -103,7 +97,6 @@ dependencies {
     // 26.1.2 API compile-only until an actual 26.2 KubeJS build exists.
     compileOnly "maven.modrinth:kubejs:${kubejs_version}"
 
-    compileOnly "curse.maven:modern-mekanism-1850483:${mekanism_port_file}"
 }
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

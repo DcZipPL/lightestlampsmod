@@ -51,8 +51,8 @@ ordering="AFTER"
 side="BOTH"
 TOML
 if [[ "$kind" == mekanism ]]; then
-    curl -fsSL --retry 3 --max-time 120 'https://cursemaven.com/curse/maven/modern-mekanism-1850483/10540848/modern-mekanism-1850483-10540848.jar' -o "$harness/run/mods/mekanism.jar"
-    echo "973fdc45f161e8119ea30cedbc2d2760d25ab2a060f80ddcf09729ed60f58263  $harness/run/mods/mekanism.jar" | sha256sum -c
+    curl -fsSL --retry 3 --max-time 120 'https://cursemaven.com/curse/maven/mekanism-26-2-fork-1811674/9720109/mekanism-26-2-fork-1811674-9720109.jar' -o "$harness/run/mods/mekanism.jar"
+    echo "debc1a2ec9d3e94f2d357b490529d73cedd35d07d9fae610335c0158c799395c  $harness/run/mods/mekanism.jar" | sha256sum -c
 else
     curl -fsSL --retry 3 'https://cdn.modrinth.com/data/umyGl7zF/versions/ti729rEI/kubejs-neoforge-26.1.2-8.0.9.jar' -o "$harness/run/mods/kubejs.jar"
     curl -fsSL --retry 3 'https://cdn.modrinth.com/data/sk9knFPE/versions/SqkDvOLG/rhino-2101.2.8-build.91.jar' -o "$harness/run/mods/rhino.jar"
