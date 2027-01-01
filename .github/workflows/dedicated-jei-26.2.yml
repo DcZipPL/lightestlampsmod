@@ -118,7 +118,7 @@ jobs:
           [[dependencies.lightestlamp_jei_probe]]
           modId="jei"
           type="required"
-          versionRange="[31,)"
+          versionRange="[30.42.0.236,)"
           ordering="AFTER"
           side="CLIENT"
           TOML
