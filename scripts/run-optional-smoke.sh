@@ -2,24 +2,24 @@
 set -euo pipefail
 case "${1:-}" in
   mekanism) fixture=MekanismSmoke;;
-  kubejs) fixture=KubeJSSmoke;;
+  kubejs) echo "No compatible 26.2 KubeJS runtime is verified"; exit 1;;
   *) echo "Choose mekanism or kubejs"; exit 1;;
 esac
 kind="$1"
-candidate="$(realpath build/libs/lightestlamp-6.1.1.jar)"
+candidate="$(realpath build/libs/lightestlamp-6.3.0.jar)"
 harness="$(mktemp -d)"
 cp settings.gradle "$harness/settings.gradle"
 cat >"$harness/build.gradle" <<'GRADLE'
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.151'
+    id 'net.neoforged.moddev' version '2.0.152'
 }
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 dependencies {
     compileOnly fileTree('run/mods') { include '*.jar' }
 }
 neoForge {
-    version = '26.1.2.130'
+    version = '26.2.0.95'
     runs {
         server {
             type = 'server'
@@ -51,8 +51,8 @@ ordering="AFTER"
 side="BOTH"
 TOML
 if [[ "$kind" == mekanism ]]; then
-    curl -fsSL --retry 3 --max-time 120 'https://cursemaven.com/curse/maven/mekanism-version-locked-1713956/9267959/mekanism-version-locked-1713956-9267959.jar' -o "$harness/run/mods/mekanism.jar"
-    echo "1cbde100532e555679509177992c77802379f74c5a8d97975c7b0212985835c0  $harness/run/mods/mekanism.jar" | sha256sum -c
+    curl -fsSL --retry 3 --max-time 120 'https://cursemaven.com/curse/maven/modern-mekanism-1850483/10540848/modern-mekanism-1850483-10540848.jar' -o "$harness/run/mods/mekanism.jar"
+    echo "973fdc45f161e8119ea30cedbc2d2760d25ab2a060f80ddcf09729ed60f58263  $harness/run/mods/mekanism.jar" | sha256sum -c
 else
     curl -fsSL --retry 3 'https://cdn.modrinth.com/data/umyGl7zF/versions/ti729rEI/kubejs-neoforge-26.1.2-8.0.9.jar' -o "$harness/run/mods/kubejs.jar"
     curl -fsSL --retry 3 'https://cdn.modrinth.com/data/sk9knFPE/versions/SqkDvOLG/rhino-2101.2.8-build.91.jar' -o "$harness/run/mods/rhino.jar"

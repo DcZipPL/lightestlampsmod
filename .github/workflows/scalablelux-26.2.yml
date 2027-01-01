@@ -1,0 +1,52 @@
+name: 26.2 isolated ScalableLux compatibility
+on:
+  push:
+    branches:
+      - '26.2'
+    paths:
+      - 'gradle.properties'
+      - 'build.gradle'
+      - '.github/workflows/scalablelux-26.2.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scalablelux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current actual candidate
+        run: bash ./gradlew --no-daemon build --console=plain
+      - name: Verify candidate and fetch pinned isolated integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p port-smoke-evidence
+          curl -fsSL --retry 3 --max-time 60 'https://mediafilez.forgecdn.net/files/8257/466/ScalableLux-0.2.1%2Bneoforge.729d9d3-all.jar' -o "$RUNNER_TEMP/scalablelux.jar"
+          echo "dd7979c57df7988429ea0ad293789075ab2326d9bb553d2df66111bd4501866e  $RUNNER_TEMP/scalablelux.jar" | sha256sum -c
+          sha256sum "$RUNNER_TEMP/scalablelux.jar" | tee port-smoke-evidence/scalablelux.sha256
+      - name: Exercise standalone fixture with the extra lighting mod
+        shell: bash
+        env:
+          SCALABLELUX_JAR: ${{ runner.temp }}/scalablelux.jar
+        run: |
+          set -euo pipefail
+          bash scripts/run-port-smoke.sh
+          grep -F 'ScalableLux 0.2.1+neoforge.729d9d3 (scalablelux)' port-smoke-evidence/initial.log
+          grep -F 'ScalableLux 0.2.1+neoforge.729d9d3 (scalablelux)' port-smoke-evidence/reopen.log
+      - name: Upload isolated integration evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lightestlamp-scalablelux-evidence
+          path: port-smoke-evidence/
+          if-no-files-found: warn

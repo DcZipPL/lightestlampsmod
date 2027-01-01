@@ -1,0 +1,273 @@
+name: 26.2 packaged graphical JEI migration
+on:
+  push:
+    branches:
+      - '26.2'
+    paths:
+      - 'scripts/fixtures/jei-26.2-bookmarks-v3.json'
+      - 'gradle.properties'
+      - 'build.gradle'
+      - '.github/workflows/jei-26.2.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - uses: gradle/actions/wrapper-validation@v5
+      - name: Build current packaged candidate
+        run: bash ./gradlew --no-daemon build --console=plain
+      - name: Install virtual display utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool x11-utils imagemagick libgl1-mesa-dri libegl1 libegl-mesa0 libvulkan1 mesa-vulkan-drivers vulkan-tools
+      - name: Set up the exact new-version profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/lightest-client/evidence"
+          cd "${RUNNER_TEMP}/lightest-client"
+          cp "$GITHUB_WORKSPACE/build/libs/lightestlamp-6.3.0.jar" lightest.jar
+          sha256sum lightest.jar | tee evidence/candidate.sha256
+          # Assert the packaged models and original texture are in the same atlas.
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("lightest.jar") as z:
+              names=z.namelist()
+              assert len(names)==len(set(names)), "duplicate packaged members"
+              read=lambda name: json.loads(z.read(name))
+              prefix="assets/lightestlamp/"
+              atlas=read("assets/minecraft/atlases/blocks.json")
+              assert {"type":"minecraft:single","resource":"lightestlamp:item/luminant_overlay","sprite":"lightestlamp:block/luminant_overlay"} in atlas["sources"]
+              assert prefix+"textures/item/luminant_overlay.png" in names
+              models=[read(n) for n in names if n.startswith(prefix+"models/item/luminant_") and n.endswith(".json")]
+              lamps=[m for m in models if m.get("parent")=="lightestlamp:item/luminant_lamp_template"]
+              assert len(lamps)==13
+              for m in lamps:
+                  assert m["textures"]["base"].startswith("lightestlamp:block/")
+                  assert m["textures"]["overlay"]=="lightestlamp:block/luminant_overlay"
+              template=read(prefix+"models/item/luminant_lamp_template.json")
+              assert all(f["uv"]==[0,0,16,16] for f in template["elements"][1]["faces"].values())
+          PY
+          # Exact v3 bookmarks saved by the verified 6.1.0 JEI client; no conversion.
+          cp "$GITHUB_WORKSPACE/scripts/fixtures/jei-26.2-bookmarks-v3.json" evidence/bookmarks.json
+          echo '23c688cd5aedd39e136e615d8bd331eddf183249aa6c8f7d03540268f6016cd4  evidence/bookmarks.json' | sha256sum -c
+          curl -fsSL --retry 3 --max-time 120 'https://github.com/prometheusreengineering/verity/releases/download/v1.2.0/verity-cli.jar' -o verity-cli.jar
+          echo 'f44cfb3237cb708d9fdd5ef3b6389b9f90959aec2c64452a8620a500d4aa8ba5  verity-cli.jar' | sha256sum -c
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request
+          for version_id, expected_version, destination, pinned in [
+
+              ("h2GAr04O", "30.42.0.236", "jei-port.jar", "c7c19a00147473996f4a2197c6b38774e759f492b414f70c80f81b46ba3650e5853cc4b11d5f702a2fb4746941f8ce3b3a9d0faf3fcf6e52fdfe3a595685e380"),
+              ("DWQiujwW", "0.7.6", "mezz-port.jar", "40c5e57abed73e3c1712f80b54d9bcc6da43f63c42388d3ce099f965ec4b647a9e5a028e4b9f9468533aa354274aec8bb152ece629badf325b09233b5b42605c"),
+          ]:
+              with urllib.request.urlopen("https://api.modrinth.com/v2/version/" + version_id, timeout=30) as f:
+                  version = json.load(f)
+              assert version["version_number"] == expected_version and "neoforge" in version["loaders"] and ("26.2" if destination.endswith("-port.jar") else "1.21.1") in version["game_versions"]
+              jar = next(x for x in version["files"] if x["primary"])
+              assert urllib.parse.urlparse(jar["url"]).scheme == "https"
+              assert urllib.parse.urlparse(jar["url"]).hostname == "cdn.modrinth.com"
+              with urllib.request.urlopen(jar["url"], timeout=45) as f:
+                  content = f.read(12_000_001)
+              assert len(content) <= 12_000_000 and hashlib.sha512(content).hexdigest() == pinned == jar["hashes"]["sha512"]
+              pathlib.Path(destination).write_bytes(content)
+          PY
+          # Actual native vanilla 26.2 dedicated save; only allowCommands adjusted for disposable client.
+          mkdir -p "fixture26/."
+          printf '%s' 'H4sIAAAAAAACA1WRwU7cMBRFr0nCJBkQi6HfwI4Fiy66bKkQiFYjQLAcPeI3HQvHDraZIf0XNvxHd/wAXzS1MwKEN366tu9957kGauTHFKjGRKr5XDUPOvQzzyEo88eXqD9U5Ey+FygX5GRjHUNgW9vmjiWQI79SLWOzRIbyhFq+6rskiQo7l+yW7L47MjLaRg2jJRmlNWWxYueVNcDZvxz1Ofkw1dQnX/H8en/xVKPwHa3MGFlnfXydpZT1ev2S9gJFp0KzSHWJSsY+zGA3aZXhxtE8fLMxYmWdlgWynlZDlzVG15vgCHVpqPMLG6LDduxVsUfekjIZtk5jH5ODEvnviIT86OvhUco55yXrQSoGZ4GxMioo0uovSyFQ3ZD/ZaWMHBnGacrXb5yTA4Fd0tqufti2TTMRNap0ZUrNna8w+mnoVrP8PKoK5bHy7wcZvgyE5MJMtZ2LkBE9eOw7lj5YwzN+7CLMRt0LjiTPHN+SJtOkn/kPIt+bSwECAAA=' | base64 -d > "fixture26/level.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkYGbgdgHSYalFxZn5eQwMwuoMANAKFngeAAAA' | base64 -d > "fixture26/data/minecraft/custom_boss_events.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/4VVyZLTMBCVazgNRXFgZ9jXKqrgAzjzAZy4qjpWxxbRYiQ5YTjx6Tw5nrHkTBWnmUS9vH7vdedciHNxS1GiRry22nEbaJu+xoEOTh7IKQ7adTIFwn+xacSDJWhjfLuTKvghPzxbHgKrsWUlFW/GTmq39aIRz4vqvT/gkVIvLcdIHecCj9ftrXcxHbs+X71xkFP3KA8+7BDwcAlILkn+PRivprIvl5fB0CUyrd+zZUS1Pbc5+WIJ0day0pRYBp46iap2HAKTknt8kWu/W5Mx9Y3au4kWzNjSZXNWwrf0W6K3TpcSX1g8dEKIx414scRsfej0njNFSh5Br6jfkjFSkQV19YiRnZKttxbSyS2z2tA0YoGgM35DRkY/IoT3ALOiic0l9F7TdCY+Ff11YDmTAWvoMUoKU8EjXIz0txGPioTA/IcXyG8KRvzmZt4a8X6JcpTGANg9k4FvAncMF1BCDqB9XoscpePUQ+zBh4Q0xVsaTcJfPAPd90bcqyHc4GPjO0kKn68YjbXTcloXNG8hIl7unxp4kzPuFOD2Q22bOHCbKHkAngdi8D26XcRU70+nioZ5yBs5cGghDtjENKqKzRa7skDkXyO7lqVh16UebhZn4sv/2GohbDo68EgX8p4sSaT2lGse8gpzANLXdffjMliv9Fa3k0YRhkDni5tRwvC7mLFVbaDIweVZr13zdnVDZiCTS4tL8qCUsM3syg2Fptqxq9ZHqH5Mw5gwSHGE5gMw+xscnDfibvFMWt14toaeXPI2C/ihHje6jLltRzuaiRW4WXd9yvw24mmBWludcECnT/lCNKXDsfuog5mPt3mWboyTLSYBM65XRTnaU953OAaUuz0ER3NRbeH11VxtYS3J6HTOhkXIdVjzavwdrIlrny+KDznx0Qk1lII3mZmLkkinvJVJQwesAyvQcVZfu3xtrk1QLOB8SK9W9+GpRZO2XJ+/Svjr348TqAcKil2uWnj7gPUMp0wiqFB6CP4nllobjrIlJzdYpt3cro7k/POKTaZgogReHXuZyc9r1WBbbn/D7/KPWS1x76P4B7rv6o2uBwAA' | base64 -d > "fixture26/data/minecraft/game_rules.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkZmApTswpYWAAiXAWpxaWpuYlpxYzMDAzcLsA5cNSi4oz8/MYGITVGQCfxbyINgAAAA==' | base64 -d > "fixture26/data/minecraft/random_sequences.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkZGBLLUvNKylmAANmBm4XoGhYalFxZn4eA4OwOgMAXYz5eiwAAAA=' | base64 -d > "fixture26/data/minecraft/scheduled_events.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkYGbgdgHSYalFxZn5eQwMwuoMANAKFngeAAAA' | base64 -d > "fixture26/data/minecraft/scoreboard.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkYuAuLskvKE8sSc5ILWZgYGbgdgEKh6UWFWfm5zEwCKszAAAcQbR+LQAAAA==' | base64 -d > "fixture26/data/minecraft/stopwatches.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLElkZuAsSszMiy/JzE1lYGg+zMjADuJn5qUzMDJwlWSU5qWkFoF4zAw8UB5ELeOfa8wMQsk5qYlF8eWpiSUZMAkQYGbgdgEaHpZaVJyZn8fAIKzOAABE2HbicwAAAA==' | base64 -d > "fixture26/data/minecraft/weather.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/+NiYOBiYElJLEnkYhDOzcxLTS5KTCuxyi9LLSrPL8pJYWHgLskvScyJL8lMzi5mgABGoB5BhOKSjNT41DxcShmYGbhdgOaHpRYVZ+bnMTAIqzMAAA9dwzF2AAAA' | base64 -d > "fixture26/data/minecraft/world_clocks.dat"
+          mkdir -p "fixture26/data/minecraft"
+          printf '%s' 'H4sIAAAAAAAA/4WTTU7DMBCFJzSt0pSflsAZuAEL1hyAFdvIjaeJVceuPE5Rb8ERQFyCw7FgmtI4pUVssnj53vjNk50CpBBL4UUEk7k1DeVFheQhhpgQ5cf9++vn19tTBFmJBp3wmJN3TeEbh8TeVKoaDSlrKIWsVgYLJxb+wa7RvVinZQrjH6d1KSSE3itTUgTJAsVuSgLDubI1wjT4V1ooQ2MYabFBx7MBBltO22IJs8DNUTqWBjCqUJWVZy6CDrwMoFTO96mzQN0GqnSCKG/lw5FjyLq98+1yTkmkpB3U8zNjTVlZLQmug7xWWosSeeuhFktemQ+P/WaF/YQLLXynn6qS674Jsq8wN8hf1684CRX369yD523ROdnGFZjAaMX9oz8m9zF6q9WN9io3VhF2Ka96voMfJ3Ny/tmhjkb+Ff4ikC31K/numONx/0c74eG7BZNHfgTPfNX4KgNkd/ANdsYJAxsDAAA=' | base64 -d > "fixture26/data/minecraft/world_gen_settings.dat"
+          cat > fixture.json <<'JSON'
+          {
+            "name":"lightest-jei",
+            "targets":[{"minecraft":"26.2","loader":"neoforge","loaderVersion":"26.2.0.95"}],
+            "mods":[{"path":"lightest.jar","match":"always"},{"path":"jei-port.jar","match":"always"},{"path":"mezz-port.jar","match":"always"}],
+            "files":[{"from":"fixture26/level.dat","to":"saves/jei-fixture/level.dat"},{"from":"fixture26/data/minecraft/custom_boss_events.dat","to":"saves/jei-fixture/data/minecraft/custom_boss_events.dat"},{"from":"fixture26/data/minecraft/game_rules.dat","to":"saves/jei-fixture/data/minecraft/game_rules.dat"},{"from":"fixture26/data/minecraft/random_sequences.dat","to":"saves/jei-fixture/data/minecraft/random_sequences.dat"},{"from":"fixture26/data/minecraft/scheduled_events.dat","to":"saves/jei-fixture/data/minecraft/scheduled_events.dat"},{"from":"fixture26/data/minecraft/scoreboard.dat","to":"saves/jei-fixture/data/minecraft/scoreboard.dat"},{"from":"fixture26/data/minecraft/stopwatches.dat","to":"saves/jei-fixture/data/minecraft/stopwatches.dat"},{"from":"fixture26/data/minecraft/weather.dat","to":"saves/jei-fixture/data/minecraft/weather.dat"},{"from":"fixture26/data/minecraft/world_clocks.dat","to":"saves/jei-fixture/data/minecraft/world_clocks.dat"},{"from":"fixture26/data/minecraft/world_gen_settings.dat","to":"saves/jei-fixture/data/minecraft/world_gen_settings.dat"},{"from":"evidence/bookmarks.json","to":"config/jei/world/local/jei-fixture/bookmarks.json"}],
+            "game":{"args":["--quickPlaySingleplayer","jei-fixture"]},
+            "jvm":{"memoryMb":2560},
+            "display":{"mode":"window","width":1200,"height":800,"softwareGl":"on","maxFps":30},
+            "account":{"type":"offline","username":"LightestTest"},
+            "test":{"startupTimeoutSec":450,"timeoutSec":600,"smokeSec":180},
+            "run":{"maxParallel":1,"keepInstances":true,"isolateHome":true,"assets":"none"}
+          }
+          JSON
+          cat > find-window.sh <<'FINDWINDOW'
+          # A window manager may not expose a WM_NAME that xdotool's title search recognizes.
+          # The isolated X server contains only the fixture client. Choose the largest mapped child.
+          set -euo pipefail
+          root="$(xwininfo -root | awk '/Window id:/{print $4; exit}')"
+          best=0
+          id=""
+          while read -r candidate; do
+            [[ "$candidate" == "$root" ]] && continue
+            info="$(xwininfo -id "$candidate" 2>/dev/null || true)"
+            grep -q 'Map State: IsViewable' <<< "$info" || continue
+            width="$(awk '/Width:/{print $2; exit}' <<< "$info")"
+            height="$(awk '/Height:/{print $2; exit}' <<< "$info")"
+            [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ ]] || continue
+            if (( width >= 600 && height >= 400 && width*height > best )); then
+              best=$((width*height))
+              id="$candidate"
+            fi
+          done < <(xwininfo -root -tree | awk '$1 ~ /^0x[0-9a-f]+$/ {print $1}')
+          [[ -n "$id" ]] || exit 1
+          printf '%d\n' "$id"
+          FINDWINDOW
+          cat > observe.sh <<'SH'
+          set -euo pipefail
+          phase="${1:-seed}"
+          version="${2:-6.0.4}"
+          mkdir -p "evidence/$phase"
+          log="evidence/$phase/launch.log"
+          java -jar verity-cli.jar --home test-home run --display window --logs fixture.json > "$log" 2>&1 &
+          client=$!
+          if ! timeout 480 bash -c 'while ! bash find-window.sh > evidence/windows.txt 2>/dev/null; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client"; then
+            xwininfo -root -tree > "evidence/$phase/windows-diagnostic.txt" || true
+            echo "Minecraft window unavailable"
+            wait "$client" || true
+            exit 1
+          fi
+          if [[ "$phase" == port* ]]; then
+            window="$(head -n1 evidence/windows.txt)"
+            xdotool windowfocus --sync "$window"
+            sleep 15
+            import -window root "evidence/$phase/early-window.png"
+          fi
+          if ! timeout 150 bash -c 'until grep -Fq "LightestTest joined the game" "$2"; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client" "$log"; then
+            import -window root "evidence/$phase/unexpected-window.png" || true
+            echo "Disposable fixture world was not entered"
+            exit 1
+          fi
+          grep -F 'Just Enough Items 30.42.0.236 (jei)' "$log"
+          grep -Fq "MezzConfig" "$log"
+          # Collect independent diagnostics even if either visual gate fails.
+          grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Missing sprite: .*luminant_overlay" "$log" > "evidence/$phase/model-errors.txt" || true
+          grep -E "Encountered an error when loading the bookmark config" "$log" > "evidence/$phase/bookmark-errors.txt" || true
+          timeout 60 bash -c 'until grep -Fq "Starting JEI took" "$2"; do kill -0 "$1" || exit 1; sleep 2; done' observer "$client" "$log"
+          grep -Fq "Lightest Lamps $version (lightestlamp)" "$log"
+          window="$(head -n1 evidence/windows.txt)"
+          xdotool windowfocus --sync "$window"
+          sleep 10
+          # Give exact registered items in the disposable creative world.
+          # Translated names intentionally do not contain "Luminant" or "Basic".
+          command() {
+            xdotool key slash
+            sleep 0.4
+            xdotool type --clearmodifiers "$1"
+            xdotool key Return
+            sleep 1
+          }
+          command "clear @s"
+          command "give @s lightestlamp:luminant_omega_lamp"
+          command "give @s lightestlamp:basic_filter"
+          xdotool key e
+          sleep 3
+          import -window root "evidence/$phase/inventory.png"
+          xdotool mousemove 397 605
+          sleep 1
+          import -window root "evidence/$phase/luminant.png"
+          xdotool mousemove 451 605
+          sleep 1
+          import -window root "evidence/$phase/filter-item.png"
+          xdotool key u
+          sleep 2
+          import -window root "evidence/$phase/filter-uses.png"
+          xdotool key Escape
+          sleep 2
+          # Click bookmark entries and capture recipe/filter tooltips.
+          xdotool mousemove 85 160 click 1
+          sleep 2
+          xdotool mousemove 940 740
+          sleep 1
+          import -window root "evidence/$phase/neon-slots.png"
+          xdotool mousemove 475 415
+          sleep 2
+          import -window root "evidence/$phase/neon.png"
+          xdotool key Escape
+          sleep 2
+          xdotool mousemove 139 160 click 1
+          sleep 2
+          xdotool mousemove 940 740
+          sleep 1
+          import -window root "evidence/$phase/basic-slots.png"
+          xdotool mousemove 475 415
+          sleep 2
+          import -window root "evidence/$phase/basic.png"
+          xdotool mousemove 723 368
+          sleep 1
+          import -window root "evidence/$phase/basic-output.png"
+          wait "$client"
+          grep -E "Unable to bake item model: .lightestlamp:luminant|Missing item model for location lightestlamp:luminant|Missing sprite: .*luminant_overlay" "$log" > "evidence/$phase/model-errors.txt" || true
+          grep -E "Encountered an error when loading the bookmark config" "$log" > "evidence/$phase/bookmark-errors.txt" || true
+          SH
+      - name: Open migrated bookmarks in the clean 26.2 graphical client
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/lightest-client"
+          bookmarks=config/jei/world/local/jei-fixture/bookmarks.json
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port 6.3.0
+          instance=test-home/instances/lightest-jei/26.2-neoforge-26.2.0.95/game
+          find "$instance/config/jei" -name bookmarks.json -type f -print | tee evidence/new-bookmark-paths.txt
+          cp "$instance/$bookmarks" evidence/bookmarks-port.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          old = json.loads(Path("evidence/bookmarks.json").read_text())
+          new = json.loads(Path("evidence/bookmarks-port.json").read_text())
+          assert old[0] == new[0] == {"version":3}, (old,new)
+          ids=lambda v:[x["recipe"]["registryId"] for x in v[1:]]
+          assert ids(old) == ids(new), (old,new)
+          PY
+          jq 'del(.files)' fixture.json > relaunch.json
+          mv relaunch.json fixture.json
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash observe.sh port-restart 6.3.0
+          cmp evidence/bookmarks-port.json "$instance/$bookmarks"
+          failures=0
+          for phase in port port-restart; do
+            for kind in model bookmark; do
+              errors="evidence/$phase/$kind-errors.txt"
+              if [[ -s "$errors" ]]; then
+                echo "::error::$phase $kind diagnostics failed"
+                cat "$errors"
+                failures=1
+              fi
+            done
+          done
+          exit "$failures"
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jei-26.2-graphical-evidence
+          path: |
+            ${{ runner.temp }}/lightest-client/evidence
+            ${{ runner.temp }}/lightest-client/test-home/runs/**/report.json
+          retention-days: 7
+          if-no-files-found: warn

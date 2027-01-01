@@ -474,7 +474,7 @@ public final class LampLightManager {
                         BlockState nextState = level.getBlockState(next);
                         if (!profile.luminant()) {
                             int opacity = Math.max(1, nextState.getLightDampening());
-                            int blocked = LightEngine.getLightBlockInto(fromState, nextState, direction, opacity);
+                            int blocked = LightEngine.getLightDampeningInto(fromState, nextState, direction, opacity);
                             if (blocked >= 15) {
                                 continue;
                             }

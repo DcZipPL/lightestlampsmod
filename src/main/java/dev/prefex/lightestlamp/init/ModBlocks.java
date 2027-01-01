@@ -80,9 +80,9 @@ public class ModBlocks
             .strength(0.85f,1),14));
     public static final DeferredBlock<Block> RADON_TUBE_BLOCK = BLOCKS.register("radon_tube_block", id -> new GlowingRotatedPillarBlock(keyedCopy(id, Blocks.GLOWSTONE).sound(SoundType.GLASS)
             .strength(0.85f,1),15));
-    public static final DeferredBlock<Block> VANTA_BLACK = BLOCKS.register("vanta_black", id -> new Block(keyedCopy(id, Blocks.BLACK_WOOL).sound(SoundType.WOOL)
+    public static final DeferredBlock<Block> VANTA_BLACK = BLOCKS.register("vanta_black", id -> new Block(keyedCopy(id, Blocks.WOOL.black()).sound(SoundType.WOOL)
             .strength(0.1f,1)));
-    public static final DeferredBlock<Block> CURTAIN_BLOCK = BLOCKS.registerBlock("curtain_block", CurtainBlock::new, () -> Block.Properties.ofFullCopy(Blocks.BLACK_WOOL));
+    public static final DeferredBlock<Block> CURTAIN_BLOCK = BLOCKS.registerBlock("curtain_block", CurtainBlock::new, () -> Block.Properties.ofFullCopy(Blocks.WOOL.black()));
     public static final DeferredBlock<Block> LANTHANUM_ORE = BLOCKS.register("lanthanum_ore", id -> new Block(keyedCopy(id, Blocks.NETHERRACK).sound(SoundType.NETHERRACK)
             .strength(6.4f,1).requiresCorrectToolForDrops()));
 
