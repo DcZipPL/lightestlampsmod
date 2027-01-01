@@ -1,4 +1,4 @@
-name: 26.1.2 port checks
+name: 26.2 port checks
 on: [pull_request, push]
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-      - name: Compile port against NeoForge 26.1.2.130
+      - name: Compile port against NeoForge 26.2.0.95
         shell: bash
         run: bash ./gradlew --no-daemon compileJava --console=plain
       - name: Run unit tests and package
@@ -38,7 +38,7 @@ jobs:
       - name: Run standalone packaged server and restart
         shell: bash
         run: bash scripts/run-port-smoke.sh
-      - name: Upgrade actual saved world to Minecraft 26.1.2 and restart
+      - name: Upgrade actual saved world to Minecraft 26.2 and restart
         shell: bash
         run: bash scripts/run-world-upgrade.sh upgrade
       - name: Archive migration evidence
@@ -58,6 +58,6 @@ jobs:
       - name: Archive development build
         uses: actions/upload-artifact@v7
         with:
-          name: lightestlamp-26.1.2-development
+          name: lightestlamp-26.2-development
           path: build/libs/*.jar
           if-no-files-found: error

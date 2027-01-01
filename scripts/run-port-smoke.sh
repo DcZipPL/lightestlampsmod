@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
-candidate="$(realpath build/libs/lightestlamp-6.1.1.jar)"
+candidate="$(realpath build/libs/lightestlamp-6.3.0.jar)"
 harness="$(mktemp -d)"
 cp settings.gradle "$harness/settings.gradle"
 cat >"$harness/build.gradle" <<'GRADLE'
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.151'
+    id 'net.neoforged.moddev' version '2.0.152'
 }
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 dependencies {
     compileOnly files('run/mods/lightestlamp.jar')
 }
 neoForge {
-    version = '26.1.2.130'
+    version = '26.2.0.95'
     runs {
         server {
             type = 'server'
@@ -42,7 +42,7 @@ license="MIT"
 [[mods]]
 modId="lightestlamp_smoke"
 version="1.0"
-displayName="Lightest Lamps 26.1.2 CI fixture"
+displayName="Lightest Lamps 26.2 CI fixture"
 [[dependencies.lightestlamp_smoke]]
 modId="lightestlamp"
 type="required"

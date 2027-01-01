@@ -24,7 +24,7 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="jei"
 type="optional"
-versionRange="[29.54.0.123,)"
+versionRange="[30.42.0.236,)"
 ordering="AFTER"
 side="CLIENT"
 

@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.151'
+    id 'net.neoforged.moddev' version '2.0.152'
     id 'idea'
     id 'eclipse'
 }
@@ -37,7 +37,7 @@ repositories {
             includeGroup 'com.github.rtyley'
         }
     }
-    // No official Mekanism binary for 26.1.2 yet. The unofficial Version Locked
+    // No official Mekanism binary for 26.2 yet. The unofficial Modern Mekanism
     // API is a compile-time fixture only, not a required or bundled dependency.
     maven {
         name = 'CurseMaven'
@@ -100,9 +100,10 @@ dependencies {
         localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     }
 
+    // 26.1.2 API compile-only until an actual 26.2 KubeJS build exists.
     compileOnly "maven.modrinth:kubejs:${kubejs_version}"
 
-    compileOnly "curse.maven:mekanism-version-locked-1713956:${mekanism_port_file}"
+    compileOnly "curse.maven:modern-mekanism-1850483:${mekanism_port_file}"
 }
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
